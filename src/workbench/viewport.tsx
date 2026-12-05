@@ -10,6 +10,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { ComponentSpec } from "../domain/catalog";
 import type { CheckIdentity, SlotAddress } from "../domain/mission";
 import { raycastSlot, snapMatrix, type SceneLayout } from "./assets";
+import { useWorkbenchEnvironment } from "./environment";
 import { ModelResources, PartModel } from "./models";
 
 export const cameraPosition: [number, number, number] = [0.82, 0.62, 1.1];
@@ -84,6 +85,7 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
   onContextChanged: (lost: boolean) => void;
 }) {
   const { camera, gl, scene, invalidate } = useThree();
+  useWorkbenchEnvironment();
   const ghost = useRef<Group>(null);
   const markers = useRef(new Map<Mesh, SlotAddress>());
   const [resources] = useState(() => new ModelResources());
@@ -264,9 +266,12 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
   return (
     <>
       <color attach="background" args={["#263544"]} />
-      <hemisphereLight args={["#e9f4ff", "#9ba7b1", 2.4]} />
-      <directionalLight position={[0.6, 0.9, -1]} intensity={3} />
-      <directionalLight position={[-1, 0.4, 0.6]} intensity={2} />
+      {/* Hemisphere + key/fill lights stay as the base; the CC0 studio HDRI
+          (useWorkbenchEnvironment) adds reflections and soft fill on top, so the
+          analytic lights are eased down a touch to keep exposure balanced. */}
+      <hemisphereLight args={["#e9f4ff", "#9ba7b1", 1.9]} />
+      <directionalLight position={[0.6, 0.9, -1]} intensity={2.4} />
+      <directionalLight position={[-1, 0.4, 0.6]} intensity={1.6} />
       <gridHelper args={[1.3, 20, "#38536b", "#253746"]} position={[0, -0.23, 0]} />
       {layout.parts.map((part) => part.world && (
         <InstalledModel key={part.id} part={{ ...part, world: part.world }}
