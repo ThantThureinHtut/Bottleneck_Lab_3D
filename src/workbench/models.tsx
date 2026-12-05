@@ -93,10 +93,11 @@ const schematicShape: Readonly<Record<string, { size: [number, number, number]; 
 type ModelStatus = "ready" | "loading" | "unavailable";
 
 export function PartModel({
-  spec, asset, resources, dev, schematics, report,
+  spec, asset, resources, dev, schematics, report, onDrawable,
 }: {
   spec: ComponentSpec; asset?: ManifestEntry; resources: ModelResources; dev: boolean; schematics: boolean;
   report?: (id: string, status: ModelStatus) => void;
+  onDrawable?: (drawable: boolean) => void;
 }) {
   const [loaded, setLoaded] = useState<{ path: string; scene: Object3D | null } | null>(null);
   const path = asset?.path;
@@ -115,6 +116,7 @@ export function PartModel({
   }, [path, resources]);
 
   useEffect(() => { report?.(spec.assetId, status); }, [report, spec.assetId, status]);
+  useEffect(() => { onDrawable?.(status !== "loading"); }, [onDrawable, status]);
 
   if (model) return <primitive object={model} dispose={null} />;
   if ((!dev && !schematics) || (schematics && status === "loading")) return null;

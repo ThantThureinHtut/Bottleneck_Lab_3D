@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Box3, Group, Matrix4, Mesh, PerspectiveCamera, Plane, Quaternion, Raycaster,
   Vector2, Vector3,
@@ -70,6 +70,11 @@ function InstalledModel({ part, flight, resources, dev, schematics, visible, rep
     return { seated, lifted, fitted, approach };
   }, [flight, kind, outward, world]);
   const elapsed = useRef<number | null>(null);
+  const drawable = useRef(false);
+  const reportDrawable = useCallback((ready: boolean) => {
+    drawable.current = ready;
+    if (ready && elapsed.current !== null) invalidate();
+  }, [invalidate]);
 
   useLayoutEffect(() => {
     const model = group.current;
@@ -86,7 +91,7 @@ function InstalledModel({ part, flight, resources, dev, schematics, visible, rep
 
   useFrame((_, delta) => {
     const model = group.current;
-    if (!flight || elapsed.current === null || !model) return;
+    if (!flight || elapsed.current === null || !model || !drawable.current) return;
     elapsed.current += Math.min(delta, 0.05);
     const duration = flight.kind === "reseat" ? 0.62 : 0.42;
     const progress = Math.min(1, elapsed.current / duration);
@@ -106,7 +111,7 @@ function InstalledModel({ part, flight, resources, dev, schematics, visible, rep
 
   return (
     <group ref={group} name={part.id} visible={visible}>
-      <PartModel spec={part.spec} asset={part.asset} resources={resources} dev={dev} schematics={schematics} report={report} />
+      <PartModel spec={part.spec} asset={part.asset} resources={resources} dev={dev} schematics={schematics} report={report} onDrawable={reportDrawable} />
     </group>
   );
 }

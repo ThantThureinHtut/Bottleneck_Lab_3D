@@ -137,6 +137,8 @@ test("repairs the two seeded faults and resets the lab ten times", async ({ page
 test("upgrades graphics memory and uses offline customer and mentor replies", async ({ page }) => {
   const errors = browserErrors(page);
   await page.goto("/lab/mission-upgrade-1440p");
+  await expect(bench(page).getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await expect(bench(page).getByText("Loading part models…")).toHaveCount(0);
   await check(page).click();
   await expect(page.getByText("Not deliverable", { exact: true })).toBeVisible();
   const parts = page.getByRole("list", { name: "Current parts" });

@@ -139,7 +139,7 @@ export function Workbench({
   const locked = readOnly || workspace.power === "on";
   const requestedFlight = repairFlight !== finishedRepairFlight && repairFlight && sameRevision(workspace, repairFlight.expected)
     ? repairFlight : flight;
-  const activeFlight = requestedFlight && sameRevision(workspace, requestedFlight.expected) ? requestedFlight : null;
+  const activeFlight = viewReady && requestedFlight && sameRevision(workspace, requestedFlight.expected) ? requestedFlight : null;
 
   const finishFlight = useCallback((finished: Flight) => {
     setFlight((current) => current === finished ? null : current);
@@ -236,7 +236,7 @@ export function Workbench({
     if (!result.ok) { feedback(result.message, false); return; }
     const identity = { jobInstanceId: result.workspace.jobInstanceId, revision: result.workspace.revision };
     if (edit.type === "attach") {
-      setFlight(viewReady && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      setFlight(!window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? { kind: "attach", id: edit.instanceId, from: from ?? undefined, expected: identity } : null);
       if (!muted) {
         try {
@@ -246,7 +246,7 @@ export function Workbench({
       }
     } else {
       const removed = layout.parts.find(({ id }) => id === edit.instanceId);
-      setFlight(viewReady && removed?.world && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      setFlight(removed?.world && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? { kind: "detach", id: edit.instanceId, part: { ...removed, world: removed.world }, expected: identity } : null);
       setDetachId(null);
     }
