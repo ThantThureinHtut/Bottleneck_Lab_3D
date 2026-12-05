@@ -4,12 +4,83 @@
     {
       "id": "board-am4",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/board-am4.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "MSI B550-A PRO export used as a representative ATX AM4 board; owner-provided Hi3D export Hi3D_Realistic MSI B550-A PRO Motherboard 3D Model_allparts_20261205_222533.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        244.216,
+        305.196,
+        64.059
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am4-cpu-socket": {
+          "position": [
+            0.012984,
+            0.048857,
+            0.001988
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am4-dimm-a1": {
+          "position": [
+            0.062149,
+            0.039277,
+            0.007093
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am4-pcie-x16": {
+          "position": [
+            -0.068642,
+            -0.040235,
+            0.02506
+          ],
+          "quaternion": [
+            0.707107,
+            0,
+            0,
+            0.707107
+          ]
+        },
+        "am4-m2-1": {
+          "position": [
+            0.031538,
+            -0.117832,
+            0.008862
+          ],
+          "quaternion": [
+            0,
+            0,
+            1,
+            0
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "board-am5",
@@ -24,12 +95,44 @@
     {
       "id": "cpu-am4",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/cpu-am4.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "Ryzen 5 5600 export used as a representative AM4 package; owner-provided Hi3D export Hi3D_Realistic 3D AMD Ryzen 5 5600 CPU_allparts_20261205_231145.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        39.996,
+        40,
+        6.256
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am4-cooler-mount": {
+          "position": [
+            0.000068,
+            -0.000074,
+            0.004021
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "cpu-am5",
@@ -44,22 +147,60 @@
     {
       "id": "gpu-dual",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/gpu-dual.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "Representative dual-fan card for GPU SKUs without a checked specific model; owner-provided Hi3D export Hi3D_Untitled_allparts_20261205_233001.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        235,
+        120,
+        44
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            -0.045696,
+            -0.045636,
+            -0.010954
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "gpu-triple",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/gpu-triple.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "Representative triple-fan card; owner-provided Hi3D export Hi3D_Realistic 3D Graphics Card Model_allparts_20261205_231501.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        300,
+        125,
+        50
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            -0.07704,
+            -0.048981,
+            -0.011459
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "ram-ddr4",
@@ -84,42 +225,144 @@
     {
       "id": "psu-atx",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/psu-atx.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "RM650e export used as a representative ATX PSU; owner-provided Hi3D export Hi3D_Realistic Corsair RM650e Power Supply Unit_allparts_20261205_234312.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        150,
+        86,
+        140
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "ssd-m2",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/ssd-m2.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "WD Blue-style 2280 drive; representative M.2 geometry; owner-provided Hi3D export Hi3D_Untitled_allparts_20261205_232844.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        79.987,
+        22,
+        2.364
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "cooler-air",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/cooler-air.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "Representative tower cooler; owner-provided Hi3D export Hi3D_Untitled_allparts_20261205_230021.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        80,
+        120,
+        158
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "case-atx",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/case-atx.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "Open-side ATX case, representative of the demo enclosure; owner-provided Hi3D export Hi3D_Untitled_allparts_20261205_224218.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        210,
+        475,
+        424
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "board-tray": {
+          "position": [
+            -0.079364,
+            0.047013,
+            0.04951
+          ],
+          "quaternion": [
+            0,
+            0.707107,
+            0,
+            0.707107
+          ]
+        },
+        "psu-bay": {
+          "position": [
+            -0.014384,
+            -0.21293,
+            0.211037
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "gpu-gtx1650",
@@ -144,12 +387,31 @@
     {
       "id": "gpu-rtx4060",
       "priority": "P1",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/gpu-rtx4060.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "MSI Ventus 2X export representing the RTX 4060; owner-provided Hi3D export Hi3D_Realistic 3D MSI Ventus 2x Graphics Card_allparts_20261205_235008.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        199,
+        120,
+        41.04
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            -0.040868,
+            -0.043953,
+            -0.002853
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "gpu-rtx4070",
@@ -244,12 +506,31 @@
     {
       "id": "board-lga1700",
       "priority": "P1",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/board-lga1700.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "ASUS ProArt Z790 export; no active mission uses this board; owner-provided Hi3D export Hi3D_Realistic 3D ASUS ProArt Z790 Motherboard_allparts_20261205_234332.glb",
+      "license": "Owner-provided Hi3D output for this local noncommercial demo. Use subject to the generator plan and source rights; credit required for public use (https://www.hi3d.ai/legal/terms-of-use.html).",
+      "dimensionsMm": [
+        244,
+        305,
+        41.446
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Created with Hi3D"
     },
     {
       "id": "ssd-sata",

@@ -12,3 +12,5 @@ assets/references/
 assets/*.task.json
 *.blend1
 .vercel/
+next-env.d.ts
+*.tsbuildinfo
