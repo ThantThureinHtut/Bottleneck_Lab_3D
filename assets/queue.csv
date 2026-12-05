@@ -1,0 +1,29 @@
+priority,asset_id,reference_subject,reference_path,raw_output,target_output
+P0,board-am4,"Motherboard AM4 DDR4 ATX, exact board SKU selected later",assets/references/board-am4.png,assets/raw/board-am4.glb,public/models/board-am4.v1.glb
+P0,board-am5,"Motherboard AM5 DDR5 ATX, exact board SKU selected later",assets/references/board-am5.png,assets/raw/board-am5.glb,public/models/board-am5.v1.glb
+P0,cpu-am4,"AM4 processor, pins protected in visual",assets/references/cpu-am4.png,assets/raw/cpu-am4.glb,public/models/cpu-am4.v1.glb
+P0,cpu-am5,"AM5 processor, flat land contacts",assets/references/cpu-am5.png,assets/raw/cpu-am5.glb,public/models/cpu-am5.v1.glb
+P0,gpu-dual,"Dual fan GPU, PCIe edge connector visible",assets/references/gpu-dual.png,assets/raw/gpu-dual.glb,public/models/gpu-dual.v1.glb
+P0,gpu-triple,"Triple fan GPU, PCIe edge connector visible",assets/references/gpu-triple.png,assets/raw/gpu-triple.glb,public/models/gpu-triple.v1.glb
+P0,ram-ddr4,Single DDR4 DIMM,assets/references/ram-ddr4.png,assets/raw/ram-ddr4.glb,public/models/ram-ddr4.v1.glb
+P0,ram-ddr5,Single DDR5 DIMM,assets/references/ram-ddr5.png,assets/raw/ram-ddr5.glb,public/models/ram-ddr5.v1.glb
+P0,psu-atx,"ATX PSU, modular connector panel",assets/references/psu-atx.png,assets/raw/psu-atx.glb,public/models/psu-atx.v1.glb
+P0,ssd-m2,M.2 2280 SSD,assets/references/ssd-m2.png,assets/raw/ssd-m2.glb,public/models/ssd-m2.v1.glb
+P0,cooler-air,CPU tower air cooler,assets/references/cooler-air.png,assets/raw/cooler-air.glb,public/models/cooler-air.v1.glb
+P0,case-atx,Empty ATX case with side panel removed,assets/references/case-atx.png,assets/raw/case-atx.glb,public/models/case-atx.v1.glb
+P1,gpu-gtx1650,Exact selected GTX 1650 variant,assets/references/gpu-gtx1650.png,assets/raw/gpu-gtx1650.glb,public/models/gpu-gtx1650.v1.glb
+P1,gpu-rtx3060,Exact selected RTX 3060 variant,assets/references/gpu-rtx3060.png,assets/raw/gpu-rtx3060.glb,public/models/gpu-rtx3060.v1.glb
+P1,gpu-rtx4060,Exact selected RTX 4060 variant,assets/references/gpu-rtx4060.png,assets/raw/gpu-rtx4060.glb,public/models/gpu-rtx4060.v1.glb
+P1,gpu-rtx4070,Exact selected RTX 4070 variant,assets/references/gpu-rtx4070.png,assets/raw/gpu-rtx4070.glb,public/models/gpu-rtx4070.v1.glb
+P1,gpu-rx6600,Exact selected RX 6600 variant,assets/references/gpu-rx6600.png,assets/raw/gpu-rx6600.glb,public/models/gpu-rx6600.v1.glb
+P1,gpu-rx7800xt,Exact selected RX 7800 XT variant,assets/references/gpu-rx7800xt.png,assets/raw/gpu-rx7800xt.glb,public/models/gpu-rx7800xt.v1.glb
+P1,cpu-r5-5600,Ryzen 5 5600,assets/references/cpu-r5-5600.png,assets/raw/cpu-r5-5600.glb,public/models/cpu-r5-5600.v1.glb
+P1,cpu-r7-5700x,Ryzen 7 5700X,assets/references/cpu-r7-5700x.png,assets/raw/cpu-r7-5700x.glb,public/models/cpu-r7-5700x.v1.glb
+P1,cpu-r5-7600,Ryzen 5 7600,assets/references/cpu-r5-7600.png,assets/raw/cpu-r5-7600.glb,public/models/cpu-r5-7600.v1.glb
+P1,cpu-r7-7700x,Ryzen 7 7700X,assets/references/cpu-r7-7700x.png,assets/raw/cpu-r7-7700x.glb,public/models/cpu-r7-7700x.v1.glb
+P1,cpu-i5-12400f,Core i5-12400F,assets/references/cpu-i5-12400f.png,assets/raw/cpu-i5-12400f.glb,public/models/cpu-i5-12400f.v1.glb
+P1,cpu-i7-13700k,Core i7-13700K,assets/references/cpu-i7-13700k.png,assets/raw/cpu-i7-13700k.glb,public/models/cpu-i7-13700k.v1.glb
+P1,board-lga1700,Exact LGA1700 motherboard; DDR type variant verified,assets/references/board-lga1700.png,assets/raw/board-lga1700.glb,public/models/board-lga1700.v1.glb
+P1,ssd-sata,2.5-inch SATA SSD,assets/references/ssd-sata.png,assets/raw/ssd-sata.glb,public/models/ssd-sata.v1.glb
+P1,hdd,3.5-inch HDD,assets/references/hdd.png,assets/raw/hdd.glb,public/models/hdd.v1.glb
+P1,cooler-stock,Basic air cooler,assets/references/cooler-stock.png,assets/raw/cooler-stock.glb,public/models/cooler-stock.v1.glb

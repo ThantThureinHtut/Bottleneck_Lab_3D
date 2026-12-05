@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+.env*
+!.env.example
+.DS_Store
+assets/raw/
+assets/references/
+assets/*.task.json
+*.blend1
+.vercel/

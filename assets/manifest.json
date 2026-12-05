@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "board-am4",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/board-am4.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "board-am5",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/board-am5.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-am4",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/cpu-am4.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-am5",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/cpu-am5.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-dual",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/gpu-dual.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-triple",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/gpu-triple.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "ram-ddr4",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/ram-ddr4.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "ram-ddr5",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/ram-ddr5.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "psu-atx",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/psu-atx.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "ssd-m2",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/ssd-m2.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cooler-air",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/cooler-air.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "case-atx",
+      "priority": "P0",
+      "status": "pending",
+      "path": "/models/case-atx.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-gtx1650",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-gtx1650.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-rtx3060",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-rtx3060.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-rtx4060",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-rtx4060.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-rtx4070",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-rtx4070.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-rx6600",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-rx6600.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "gpu-rx7800xt",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/gpu-rx7800xt.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-r5-5600",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-r5-5600.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-r7-5700x",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-r7-5700x.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-r5-7600",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-r5-7600.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-r7-7700x",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-r7-7700x.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-i5-12400f",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-i5-12400f.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cpu-i7-13700k",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cpu-i7-13700k.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "board-lga1700",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/board-lga1700.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "ssd-sata",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/ssd-sata.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "hdd",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/hdd.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    },
+    {
+      "id": "cooler-stock",
+      "priority": "P1",
+      "status": "pending",
+      "path": "/models/cooler-stock.v1.glb",
+      "source": null,
+      "license": null,
+      "dimensionsMm": null,
+      "anchors": {}
+    }
+  ]
+}
