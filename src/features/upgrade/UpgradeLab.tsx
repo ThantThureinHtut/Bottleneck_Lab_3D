@@ -17,6 +17,7 @@ import { specRows } from "../build/spec-rows";
 import { Inventory, type InstallRequest } from "../build/Inventory";
 import { nextInstanceId } from "../build/bench";
 import { RetainedParts } from "./RetainedParts";
+import { useActionToast, useResultToast } from "../shared/useActionToast";
 
 // Upgrade Lab: a working PC arrives with a workload target. The technician inspects the
 // retained parts and the baseline, removes a part to free its slot, installs a stronger
@@ -41,6 +42,8 @@ export function UpgradeLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jo
   const { workspace, check, completed } = controller;
   const [error, setError] = useState<string | null>(null);
   const [inspectId, setInspectId] = useState<string | null>(null);
+  const toast = useActionToast(ERROR_MESSAGE);
+  useResultToast(workspace?.result ?? null);
 
   const originalIds = useMemo(
     () => new Set((workspace?.initialParts ?? []).map((part) => part.instanceId)),
@@ -59,17 +62,21 @@ export function UpgradeLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jo
 
   const poweredOn = workspace.power === "on";
   const report = (receipt: DispatchResult) => setError(receipt.ok ? null : ERROR_MESSAGE[receipt.code] ?? receipt.code);
+  const act = (receipt: DispatchResult, successTitle: string, successDescription?: string) => {
+    report(receipt);
+    return toast(receipt, successTitle, successDescription);
+  };
   const result = workspace.result;
   const inspected = inspectId ? workspace.parts.find((part) => part.instanceId === inspectId) : undefined;
   const inspectedSpec = inspected ? componentSpec(inspected.componentId) : undefined;
 
   const onInstall = ({ part, target }: InstallRequest) => {
-    report(controller.attach({
+    act(controller.attach({
       instanceId: nextInstanceId(workspace.parts, part.kind, workspace.revision + 1),
       componentId: part.id,
       slotId: target.slot.id,
       ownerInstanceId: target.ownerInstanceId,
-    }));
+    }), `Installed ${part.name}`);
   };
 
   return (
@@ -118,7 +125,8 @@ export function UpgradeLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jo
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current machine</span>
             <div className="flex items-center gap-2">
               <Badge tone={poweredOn ? "warning" : "neutral"}>{poweredOn ? "Powered on" : "Powered off"}</Badge>
-              <Button type="button" variant="secondary" disabled={completed} onClick={() => report(controller.setPower(poweredOn ? "off" : "on"))}>
+              <Button type="button" variant="secondary" disabled={completed}
+                onClick={() => act(controller.setPower(poweredOn ? "off" : "on"), poweredOn ? "Machine powered off" : "Machine powered on")}>
                 {poweredOn ? "Power off" : "Power on"}
               </Button>
             </div>
@@ -131,10 +139,17 @@ export function UpgradeLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jo
               disabled={poweredOn || completed}
               onDetach={(instanceId) => {
                 setInspectId((current) => (current === instanceId ? null : current));
-                report(controller.detach(instanceId));
+                act(controller.detach(instanceId), "Part removed");
               }}
-              onInspect={(instanceId) => setInspectId((current) => (current === instanceId ? null : instanceId))}
-              onConnect={(instanceId, cableId) => report(controller.setConnection(instanceId, cableId, true))}
+              onInspect={(instanceId) => setInspectId((current) => {
+                const next = current === instanceId ? null : instanceId;
+                if (next) {
+                  const spec = componentSpec(workspace.parts.find((p) => p.instanceId === next)?.componentId ?? "");
+                  toast({ ok: true }, "Inspecting part", spec?.name ? `Specs shown for ${spec.name}.` : "Specs shown on the left.");
+                }
+                return next;
+              })}
+              onConnect={(instanceId, cableId) => act(controller.setConnection(instanceId, cableId, true), "Cable connected")}
             />
           </div>
         </section>
@@ -153,7 +168,7 @@ export function UpgradeLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jo
           </Button>
           {result?.canDeliver ? (
             <Button type="button" variant="secondary" disabled={completed}
-              onClick={() => report(controller.deliver(workspace.jobInstanceId, workspace.revision))}>
+              onClick={() => act(controller.deliver(workspace.jobInstanceId, workspace.revision), "Upgrade handed over to the customer")}>
               {completed ? "Delivered" : "Hand over"}
             </Button>
           ) : null}

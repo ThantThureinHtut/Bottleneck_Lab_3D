@@ -3,12 +3,14 @@ import Link from "next/link";
 import { MainNav } from "./MainNav";
 import { demoTickets } from "./mock-shell-data";
 import { SessionProgress } from "../../features/shared/SessionProgress";
+import { ToastProvider } from "./Toast";
 
 // One persistent shell for every route (docs/UX.md: "Use one shell"). The header
 // carries the current ticket and XP; the body renders the active route. A skip link
 // and a single <main> landmark keep keyboard and screen-reader navigation sound.
 export function AppShell({ children }: { children: ReactNode }) {
   return (
+    <ToastProvider>
     <div className="flex min-h-screen flex-col bg-slate-900 text-slate-100">
       <a
         href="#main"
@@ -29,5 +31,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
     </div>
+    </ToastProvider>
   );
 }

@@ -29,28 +29,24 @@ export function Diagnostics({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-slate-400">
-        {poweredOn
-          ? "System is powered on. Run tests to gather evidence."
-          : "Power the system on to run POST and the active tests. Inspection works with power off."}
+      <p className={`rounded-md border px-2.5 py-1.5 text-xs ${poweredOn ? "border-emerald-800/60 bg-emerald-950/30 text-emerald-200" : "border-amber-800/60 bg-amber-950/30 text-amber-200"}`}>
+        {poweredOn ? "Powered on — tests are ready." : "Power on the machine to run these tests."}
       </p>
-      <ul className="flex flex-col gap-1" aria-label="Diagnostic tools">
-        {SYSTEM_TOOLS.map(({ tool, label, hint }) => (
-          <li key={tool} className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-300">
-              {label}
-              <span className="ml-1 text-slate-500">· {hint}</span>
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={disabled || !poweredOn}
-              onClick={() => onRun(tool)}
-            >
-              Run
-            </Button>
-          </li>
-        ))}
+      <ul className="flex flex-col gap-1.5" aria-label="Diagnostic tools">
+        {SYSTEM_TOOLS.map(({ tool, label, hint }) => {
+          const locked = disabled || !poweredOn;
+          return (
+            <li key={tool} className="flex items-center justify-between gap-3 rounded-md border border-slate-800 bg-slate-900/40 px-2.5 py-2">
+              <span className="min-w-0">
+                <span className="block text-sm text-slate-100">{label}</span>
+                <span className="block text-[11px] text-slate-500" title={hint}>{hint}</span>
+              </span>
+              <Button type="button" variant="secondary" disabled={locked} onClick={() => onRun(tool)}>
+                Run
+              </Button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

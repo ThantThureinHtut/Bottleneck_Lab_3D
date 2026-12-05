@@ -32,6 +32,10 @@ export function RepairActions({
   }
   const repairDisabled = disabled || poweredOn;
   return (
+    <>
+    <p className="mb-2 text-xs text-slate-400">
+      <span className="font-medium text-sky-300">Inspect</span> works any time. Fixes (reseat, reconnect, remount, replace) need the power <span className="font-medium text-amber-300">off</span>.
+    </p>
     <ul className="flex flex-col gap-2" aria-label="Parts and repairs">
       {parts.map((part) => {
         const spec = componentSpec(part.componentId);
@@ -50,11 +54,11 @@ export function RepairActions({
             <div className="mt-2 flex flex-wrap gap-1">
               <Button
                 type="button"
-                variant="secondary"
+                variant="accent"
                 disabled={disabled}
                 onClick={() => onInspect({ kind: "part", instanceId: part.instanceId })}
               >
-                Inspect
+                🔍 Inspect
               </Button>
               {kind === "ram" ? (
                 <Button type="button" variant="secondary" disabled={repairDisabled}
@@ -81,9 +85,9 @@ export function RepairActions({
                     <span className="font-mono">{cable.kind}</span>
                     <span className="text-slate-500">from {cable.fromInstanceId}</span>
                     <span className="ml-auto flex gap-1">
-                      <Button type="button" variant="secondary" disabled={disabled}
+                      <Button type="button" variant="accent" disabled={disabled}
                         onClick={() => onInspect({ kind: "connection", instanceId: part.instanceId, connectionId: cable.id })}>
-                        Inspect
+                        🔍 Inspect
                       </Button>
                       <Button type="button" variant="secondary" disabled={repairDisabled}
                         onClick={() => onRepair("reconnect", { kind: "connection", instanceId: part.instanceId, connectionId: cable.id })}>
@@ -98,5 +102,6 @@ export function RepairActions({
         );
       })}
     </ul>
+    </>
   );
 }

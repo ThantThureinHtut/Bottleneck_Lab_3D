@@ -15,6 +15,8 @@ import { BuildResult } from "./BuildResult";
 import { Inventory, type InstallRequest } from "./Inventory";
 import { nextInstanceId } from "./bench";
 import { useBuildController } from "./store";
+import { useActionToast, useResultToast } from "../shared/useActionToast";
+import type { DispatchResult } from "../shared/useGameController";
 
 // Build Lab: customer ticket + requirements, searchable inventory with spec compare,
 // the bench, a live quote/Check Result and an actionable pass/fail report. All of the
@@ -38,6 +40,8 @@ export function BuildLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobI
   const controller = useBuildController(ticket.id, jobInstanceId);
   const { workspace, check, completed } = controller;
   const [error, setError] = useState<string | null>(null);
+  const toast = useActionToast(ERROR_MESSAGE);
+  useResultToast(workspace?.result ?? null);
 
   if (!workspace) {
     return (
@@ -52,14 +56,19 @@ export function BuildLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobI
   const poweredOn = workspace.power === "on";
   const report = (receipt: { ok: true } | { ok: false; code: string }) =>
     setError(receipt.ok ? null : ERROR_MESSAGE[receipt.code] ?? receipt.code);
+  // report() keeps the inline banner; act() also raises a toast for the same receipt.
+  const act = (receipt: DispatchResult, successTitle: string, successDescription?: string) => {
+    report(receipt);
+    return toast(receipt, successTitle, successDescription);
+  };
 
   const onInstall = ({ part, target }: InstallRequest) => {
-    report(controller.attach({
+    act(controller.attach({
       instanceId: nextInstanceId(workspace.parts, part.kind, workspace.revision + 1),
       componentId: part.id,
       slotId: target.slot.id,
       ownerInstanceId: target.ownerInstanceId,
-    }));
+    }), `Installed ${part.name}`);
   };
 
   const result = workspace.result;
@@ -104,7 +113,7 @@ export function BuildLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobI
                 type="button"
                 variant="secondary"
                 disabled={completed}
-                onClick={() => report(controller.setPower(poweredOn ? "off" : "on"))}
+                onClick={() => act(controller.setPower(poweredOn ? "off" : "on"), poweredOn ? "Bench powered off" : "Bench powered on")}
                 title={poweredOn ? "Turn the PC off so you can change parts" : "Turn the PC on"}
               >
                 {poweredOn ? "Power off" : "Power on"}
@@ -116,9 +125,9 @@ export function BuildLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobI
             <BenchParts
               parts={workspace.parts}
               disabled={poweredOn || completed}
-              onDetach={(instanceId) => report(controller.detach(instanceId))}
+              onDetach={(instanceId) => act(controller.detach(instanceId), "Part removed")}
               onSetConnection={(instanceId, connectionId, connected) =>
-                report(controller.setConnection(instanceId, connectionId, connected))
+                act(controller.setConnection(instanceId, connectionId, connected), connected ? "Cable connected" : "Cable disconnected")
               }
             />
           </div>
@@ -147,7 +156,7 @@ export function BuildLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobI
               type="button"
               variant="secondary"
               disabled={completed}
-              onClick={() => report(controller.deliver(workspace.jobInstanceId, workspace.revision))}
+              onClick={() => act(controller.deliver(workspace.jobInstanceId, workspace.revision), "PC handed over to the customer")}
             >
               {completed ? "Delivered" : "Hand over"}
             </Button>

@@ -14,6 +14,9 @@ import { Diagnostics } from "./Diagnostics";
 import { EvidenceLog } from "./EvidenceLog";
 import { RepairActions } from "./RepairActions";
 import { DiagnosisField } from "./DiagnosisField";
+import { useToast } from "../../components/ui/Toast";
+import { useResultToast } from "../shared/useActionToast";
+import { evidenceLine, outcomeTone } from "../shared/diagnostics-copy";
 
 // Repair Lab: a preassembled machine arrives with hidden faults. The technician powers
 // on, runs POST and the diagnostic tools to gather evidence, powers off to reseat,
@@ -30,10 +33,29 @@ const ERROR_MESSAGE: Record<string, string> = {
   "already-completed": "This job is already delivered.",
 };
 
+const TOOL_LABEL: Record<string, string> = {
+  inspect: "Inspection",
+  post: "POST",
+  memory: "Memory test",
+  storage: "Storage check",
+  power: "Power check",
+  thermal: "Thermal check",
+  workload: "Workload run",
+};
+
+const REPAIR_LABEL: Record<string, string> = {
+  reseat: "Reseat",
+  remount: "Remount",
+  reconnect: "Reconnect",
+  replace: "Replace",
+};
+
 export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobInstanceId: string }) {
   const controller = useGameController(ticket.id, jobInstanceId);
   const { workspace, check, completed } = controller;
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  useResultToast(workspace?.result ?? null);
 
   if (!workspace || workspace.mode !== "repair") {
     return (
@@ -48,6 +70,38 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
   const poweredOn = workspace.power === "on";
   const report = (receipt: DispatchResult) => setError(receipt.ok ? null : ERROR_MESSAGE[receipt.code] ?? receipt.code);
   const result = workspace.result;
+
+  // Run an action, then pop a toast so the technician sees the outcome immediately
+  // instead of hunting for a new line in the evidence log. Diagnostics report the
+  // engine's newest finding; failed actions report why; other actions confirm the step.
+  const act = (receipt: DispatchResult, fallbackTitle: string) => {
+    report(receipt);
+    if (!receipt.ok) {
+      toast.show({ tone: "danger", title: "Can't do that yet", description: ERROR_MESSAGE[receipt.code] ?? receipt.code });
+      return;
+    }
+    toast.show({ tone: "success", title: fallbackTitle });
+  };
+
+  const runDiagnostic = (tool: Parameters<typeof controller.runDiagnostic>[0], target: Parameters<typeof controller.runDiagnostic>[1]) => {
+    const receipt = controller.runDiagnostic(tool, target);
+    report(receipt);
+    if (!receipt.ok) {
+      toast.show({ tone: "danger", title: "Can't run that yet", description: ERROR_MESSAGE[receipt.code] ?? receipt.code });
+      return;
+    }
+    const log = controller.getWorkspace()?.evidenceLog ?? [];
+    const latest = log[log.length - 1];
+    if (latest) {
+      toast.show({
+        tone: outcomeTone(latest.outcome),
+        title: `${TOOL_LABEL[latest.tool] ?? latest.tool}: ${latest.outcome}`,
+        description: evidenceLine(latest),
+      });
+    } else {
+      toast.show({ tone: "accent", title: `${TOOL_LABEL[tool] ?? tool} done` });
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,7 +126,8 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Machine</span>
             <div className="flex items-center gap-2">
               <Badge tone={poweredOn ? "warning" : "neutral"}>{poweredOn ? "Powered on" : "Powered off"}</Badge>
-              <Button type="button" variant="secondary" disabled={completed} onClick={() => report(controller.setPower(poweredOn ? "off" : "on"))}>
+              <Button type="button" variant="secondary" disabled={completed}
+                onClick={() => act(controller.setPower(poweredOn ? "off" : "on"), poweredOn ? "Machine powered off" : "Machine powered on")}>
                 {poweredOn ? "Power off" : "Power on"}
               </Button>
             </div>
@@ -83,8 +138,8 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
               parts={workspace.parts}
               poweredOn={poweredOn}
               disabled={completed}
-              onInspect={(target) => report(controller.runDiagnostic("inspect", target))}
-              onRepair={(operation, target) => report(controller.repair(operation, target))}
+              onInspect={(target) => runDiagnostic("inspect", target)}
+              onRepair={(operation, target) => act(controller.repair(operation, target), `${REPAIR_LABEL[operation]} done`)}
             />
           </div>
         </section>
@@ -93,7 +148,7 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
           <Diagnostics
             poweredOn={poweredOn}
             disabled={completed}
-            onRun={(tool) => report(controller.runDiagnostic(tool, null))}
+            onRun={(tool) => runDiagnostic(tool, null)}
           />
           <hr className="my-4 border-slate-800" />
           <DiagnosisField
@@ -101,7 +156,7 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
             evidence={workspace.evidenceLog}
             current={workspace.diagnosis}
             disabled={completed}
-            onSubmit={(input) => report(controller.submitDiagnosis(input))}
+            onSubmit={(input) => act(controller.submitDiagnosis(input), "Diagnosis saved")}
           />
         </SidePanel>
       </div>
@@ -115,7 +170,7 @@ export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; job
           </Button>
           {result?.canDeliver ? (
             <Button type="button" variant="secondary" disabled={completed}
-              onClick={() => report(controller.deliver(workspace.jobInstanceId, workspace.revision))}>
+              onClick={() => act(controller.deliver(workspace.jobInstanceId, workspace.revision), "Job delivered to the customer")}>
               {completed ? "Delivered" : "Hand over"}
             </Button>
           ) : null}
