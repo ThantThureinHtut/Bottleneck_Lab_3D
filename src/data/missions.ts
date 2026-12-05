@@ -34,6 +34,16 @@ export const workloadProfiles: WorkloadProfile[] = [
     label: "Memory-heavy 1440p gaming and content creation",
     targetIndexByDimension: { cpu: 70, gpu: 60, ram: 70, vram: 70, storage: 70 },
   },
+  {
+    id: "wp-multitasking",
+    label: "Research and multitasking",
+    targetIndexByDimension: { cpu: 55, ram: 65, storage: 55 },
+  },
+  {
+    id: "wp-media-library",
+    label: "Large local media library",
+    targetIndexByDimension: { cpu: 55, ram: 50, storage: 70 },
+  },
 ];
 
 export const faultTemplates: FaultTemplate[] = [
@@ -63,6 +73,15 @@ export const faultTemplates: FaultTemplate[] = [
     allowedRepairs: ["replace"],
     verifyWith: "storage",
     clueKey: "fault.boot-drive-missing.clue",
+  },
+  {
+    id: "ft-cooler-issue",
+    code: "cooler-issue",
+    revealWith: "thermal",
+    postStopsAt: null,
+    allowedRepairs: ["remount"],
+    verifyWith: "thermal",
+    clueKey: "fault.cooler-issue.clue",
   },
 ];
 
@@ -161,6 +180,26 @@ const upgradeLabourSen = 6000;
 // Only the newly purchased RTX 3060 (12GB) is charged; every retained part is zero.
 const upgradeWitnessCostSen = priceOf("gpu-nvidia-rtx-3060") + upgradeLabourSen;
 
+const officeBuild = am5BaseBuild().filter(({ instanceId }) => instanceId !== "gpu-1").map((line) =>
+  line.instanceId === "ssd-1" ? { ...line, componentId: "ssd-wd-blue-sn580-500gb" } : line,
+);
+const bootDriveRepair = am5BaseBuild().map((line) =>
+  line.instanceId === "ssd-1" ? { ...line, instanceId: "ssd-replacement" } : line,
+);
+const multitaskingBase = buildWitnessInstalled.map((line) =>
+  line.instanceId === "b-ram" ? { ...line, componentId: "ram-corsair-lpx-ddr4-8" } : line,
+);
+const multitaskingUpgrade = multitaskingBase.map((line) =>
+  line.instanceId === "b-ram" ? { ...line, instanceId: "b-ram-upgrade", componentId: "ram-corsair-lpx-ddr4-16" } : line,
+);
+const mediaLibraryBase = am5BaseBuild().map((line) =>
+  line.instanceId === "ssd-1" ? { ...line, componentId: "ssd-wd-blue-sn580-500gb" } : line,
+);
+const mediaLibraryUpgrade = mediaLibraryBase.map((line) =>
+  line.instanceId === "ssd-1" ? { ...line, instanceId: "ssd-upgrade", componentId: "ssd-wd-blue-sn580-1tb" } : line,
+);
+const officeRequirements = { minimumRamGb: 16, minimumVramGb: 0, minimumStorageGb: 500, minimumWorkloadRatio: 0.9 };
+
 export const missions: Mission[] = [
   {
     id: "mission-build-esports",
@@ -231,5 +270,83 @@ export const missions: Mission[] = [
     startingBuild: upgradeBaselineBuild,
     faults: [],
     witnessSolution: { installed: upgradeWitnessInstalled, feasibleCostSen: upgradeWitnessCostSen },
+  },
+  {
+    id: "mission-build-office",
+    mode: "build",
+    budgetSen: 270000,
+    labourSen: buildLabourSen,
+    workloadProfileId: "wp-office",
+    requirements: officeRequirements,
+    customerFacts: {
+      title: "An office PC on a tight budget",
+      summary: "Build a PC for browsing and documents. A CPU with built-in graphics can save money.",
+    },
+    startingBuild: [],
+    faults: [],
+    witnessSolution: {
+      installed: officeBuild,
+      feasibleCostSen: officeBuild.reduce((total, line) => total + priceOf(line.componentId), buildLabourSen),
+    },
+  },
+  {
+    id: "mission-repair-boot-drive",
+    mode: "repair",
+    budgetSen: 38000,
+    labourSen: repairLabourSen,
+    workloadProfileId: "wp-office",
+    requirements: { ...officeRequirements, minimumStorageGb: 1000 },
+    customerFacts: {
+      title: "The PC can’t find its boot drive",
+      summary: "The display works, but the PC won’t start the operating system. Find the cause and restore startup.",
+    },
+    startingBuild: am5BaseBuild(),
+    faults: [{ id: "fault-drive", templateId: "ft-boot-drive-missing", target: { kind: "part", instanceId: "ssd-1" } }],
+    witnessSolution: { installed: bootDriveRepair, feasibleCostSen: priceOf("ssd-wd-blue-sn580-1tb") + repairLabourSen },
+  },
+  {
+    id: "mission-repair-overheating",
+    mode: "repair",
+    budgetSen: 10000,
+    labourSen: repairLabourSen,
+    workloadProfileId: "wp-office",
+    requirements: officeRequirements,
+    customerFacts: {
+      title: "The PC overheats after cleaning",
+      summary: "The PC starts normally, then overheats. Find the cause and fix it without replacing working parts.",
+    },
+    startingBuild: am5BaseBuild(),
+    faults: [{ id: "fault-cooler", templateId: "ft-cooler-issue", target: { kind: "part", instanceId: "cooler-1" } }],
+    witnessSolution: { installed: am5BaseBuild(), feasibleCostSen: repairLabourSen },
+  },
+  {
+    id: "mission-upgrade-memory",
+    mode: "upgrade",
+    budgetSen: 25000,
+    labourSen: 4000,
+    workloadProfileId: "wp-multitasking",
+    requirements: { ...officeRequirements, minimumVramGb: 8 },
+    customerFacts: {
+      title: "Too many tabs, too little memory",
+      summary: "Upgrade an older PC for smoother multitasking. Keep the current motherboard and choose memory that fits.",
+    },
+    startingBuild: multitaskingBase,
+    faults: [],
+    witnessSolution: { installed: multitaskingUpgrade, feasibleCostSen: priceOf("ram-corsair-lpx-ddr4-16") + 4000 },
+  },
+  {
+    id: "mission-upgrade-storage",
+    mode: "upgrade",
+    budgetSen: 35000,
+    labourSen: 5000,
+    workloadProfileId: "wp-media-library",
+    requirements: { ...officeRequirements, minimumStorageGb: 1000 },
+    customerFacts: {
+      title: "Make room for a media library",
+      summary: "The drive is full. Upgrade it to at least 1 TB and keep the rest of the PC within budget.",
+    },
+    startingBuild: mediaLibraryBase,
+    faults: [],
+    witnessSolution: { installed: mediaLibraryUpgrade, feasibleCostSen: priceOf("ssd-wd-blue-sn580-1tb") + 5000 },
   },
 ];

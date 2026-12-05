@@ -23,7 +23,7 @@ export const catalogComponents: readonly ComponentSpec[] = demoBundle.catalog.co
 // open slot with the instance that owns it so the UI can present install targets.
 export type OpenSlot = {
   slot: Slot;
-  ownerInstanceId: string | null;
+  ownerInstanceId: InstalledView["instanceId"] | null;
   accepts: ComponentSpec["kind"];
 };
 

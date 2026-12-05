@@ -2,42 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon } from "./Icon";
 
-// Primary menu: Job Board / Catalog / Reports (docs/UX.md). The active route is
-// marked with aria-current so it is announced, not signalled by colour alone.
-const LINKS = [
-  { href: "/", label: "Job Board" },
-  { href: "/catalog", label: "Catalog" },
-  { href: "/report", label: "Reports" },
+const links = [
+  { href: "/", label: "Job Board", icon: "jobs" },
+  { href: "/catalog", label: "Catalog", icon: "boxes" },
+  { href: "/report", label: "Reports", icon: "report" },
 ] as const;
-
-function isActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 export function MainNav() {
   const pathname = usePathname() ?? "/";
   return (
     <nav aria-label="Primary">
-      <ul className="flex items-center gap-1">
-        {LINKS.map((link) => {
-          const active = isActive(pathname, link.href);
-          return (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                aria-current={active ? "page" : undefined}
-                className={`inline-block rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
-                  active
-                    ? "bg-slate-700 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                {link.label}
-              </Link>
-            </li>
-          );
+      <ul className="site-nav">
+        {links.map(({ href, label, icon }) => {
+          const active = href === "/" ? pathname === href || pathname.startsWith("/lab/") : pathname.startsWith(href);
+          return <li key={href}><Link href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined}
+            className="nav-link"><Icon name={icon} size={16} />{label}</Link></li>;
         })}
       </ul>
     </nav>

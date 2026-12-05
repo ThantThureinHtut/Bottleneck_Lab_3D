@@ -2,189 +2,98 @@
 
 import { useState } from "react";
 import type { PublicTicket } from "../../domain/mission";
-import { LabWorkbench } from "../shared/LabWorkbench";
-import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { SidePanel } from "../../components/ui/SidePanel";
+import { Icon } from "../../components/ui/Icon";
 import { StatePanel } from "../../components/ui/StatePanel";
-import { useGameController, type DispatchResult } from "../shared/useGameController";
+import { useToast } from "../../components/ui/Toast";
+import { LabWorkbench } from "../shared/LabWorkbench";
 import { LabResult } from "../shared/LabResult";
-import { NextAction } from "../shared/NextAction";
+import { useGameController, type DispatchResult, type DiagnosticTool, type RepairAction, type FaultTarget } from "../shared/useGameController";
 import { Diagnostics } from "./Diagnostics";
-import { EvidenceLog } from "./EvidenceLog";
+import { EvidenceLog, evidenceLabel } from "./EvidenceLog";
 import { RepairActions } from "./RepairActions";
 import { DiagnosisField } from "./DiagnosisField";
-import { useToast } from "../../components/ui/Toast";
-import { useResultToast } from "../shared/useActionToast";
 import { evidenceLine, outcomeTone } from "../shared/diagnostics-copy";
 
-// Repair Lab: a preassembled machine arrives with hidden faults. The technician powers
-// on, runs POST and the diagnostic tools to gather evidence, powers off to reseat,
-// reconnect, remount or replace, retests, submits a diagnosis, then re-checks and hands
-// over. All verdicts come from the shared engine; this view only dispatches the contract
-// actions and renders the public projection. No fault state is shown directly.
-
-const ERROR_MESSAGE: Record<string, string> = {
-  "powered-on": "Power the machine off before this repair.",
-  "powered-off": "Power the machine on to run this test.",
-  "invalid-transition": "That action is not allowed right now.",
-  "unknown-reference": "That part, cable or slot is not recognised.",
-  "stale-check": "The build changed. Run Check Result again.",
-  "already-completed": "This job is already delivered.",
-};
-
-const TOOL_LABEL: Record<string, string> = {
-  inspect: "Inspection",
-  post: "POST",
-  memory: "Memory test",
-  storage: "Storage check",
-  power: "Power check",
-  thermal: "Thermal check",
-  workload: "Workload run",
-};
-
-const REPAIR_LABEL: Record<string, string> = {
-  reseat: "Reseat",
-  remount: "Remount",
-  reconnect: "Reconnect",
-  replace: "Replace",
+const repairMessage: Record<RepairAction, string> = {
+  reseat: "Memory reseated", remount: "Cooler remounted", reconnect: "Cable reconnected", replace: "Part replaced",
 };
 
 export function RepairLab({ ticket, jobInstanceId }: { ticket: PublicTicket; jobInstanceId: string }) {
   const controller = useGameController(ticket.id, jobInstanceId);
-  const { workspace, check, completed } = controller;
-  const [error, setError] = useState<string | null>(null);
+  const { workspace, completed } = controller;
   const toast = useToast();
-  useResultToast(workspace?.result ?? null);
+  const [repairFlight, setRepairFlight] = useState<Parameters<typeof LabWorkbench>[0]["repairFlight"]>(null);
 
-  if (!workspace || workspace.mode !== "repair") {
-    return (
-      <StatePanel
-        variant="error"
-        title="Repair Lab unavailable"
-        description="This job is not a repair job, or it could not be opened against the shared engine."
-      />
-    );
+  if (!workspace || workspace.mode !== "repair") return <StatePanel variant="error" title="Repair Lab unavailable" description="Try opening the job again." />;
+  const poweredOn = workspace.power === "on";
+
+  function act(receipt: DispatchResult, title: string) {
+    toast.show(receipt.ok ? { tone: "success", title } : {
+      tone: "danger", title: "Action unavailable",
+      description: receipt.code === "powered-on" ? "Power off before making a repair." : "Check the part and try again.",
+    });
   }
 
-  const poweredOn = workspace.power === "on";
-  const report = (receipt: DispatchResult) => setError(receipt.ok ? null : ERROR_MESSAGE[receipt.code] ?? receipt.code);
-  const result = workspace.result;
-
-  // Run an action, then pop a toast so the technician sees the outcome immediately
-  // instead of hunting for a new line in the evidence log. Diagnostics report the
-  // engine's newest finding; failed actions report why; other actions confirm the step.
-  const act = (receipt: DispatchResult, fallbackTitle: string) => {
-    report(receipt);
-    if (!receipt.ok) {
-      toast.show({ tone: "danger", title: "Can't do that yet", description: ERROR_MESSAGE[receipt.code] ?? receipt.code });
-      return;
-    }
-    toast.show({ tone: "success", title: fallbackTitle });
-  };
-
-  const runDiagnostic = (tool: Parameters<typeof controller.runDiagnostic>[0], target: Parameters<typeof controller.runDiagnostic>[1]) => {
+  function runDiagnostic(tool: DiagnosticTool, target: FaultTarget | null) {
     const receipt = controller.runDiagnostic(tool, target);
-    report(receipt);
-    if (!receipt.ok) {
-      toast.show({ tone: "danger", title: "Can't run that yet", description: ERROR_MESSAGE[receipt.code] ?? receipt.code });
+    const updated = controller.getWorkspace();
+    const entry = updated?.evidenceLog.at(-1);
+    if (!receipt.ok || !entry || !updated) {
+      toast.show({ tone: "danger", title: "Test unavailable", description: "Check the power and try again." });
       return;
     }
-    const log = controller.getWorkspace()?.evidenceLog ?? [];
-    const latest = log[log.length - 1];
-    if (latest) {
-      toast.show({
-        tone: outcomeTone(latest.outcome),
-        title: `${TOOL_LABEL[latest.tool] ?? latest.tool}: ${latest.outcome}`,
-        description: evidenceLine(latest),
-      });
-    } else {
-      toast.show({ tone: "accent", title: `${TOOL_LABEL[tool] ?? tool} done` });
-    }
-  };
+    const status = entry.outcome === "inconclusive" ? "waiting" : entry.outcome;
+    toast.show({ tone: outcomeTone(entry.outcome), title: `${evidenceLabel(entry, updated.parts)} · ${status}`, description: evidenceLine(entry) });
+  }
 
   return (
-    <div className="flex flex-col gap-4">
-      <NextAction workspace={workspace} />
-
-      {error ? (
-        <div role="alert" aria-live="assertive" className="rounded-md border border-rose-800 bg-rose-950/40 px-3 py-2 text-sm text-rose-200">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <SidePanel title="Customer & symptoms" width="narrow">
-          <p className="text-sm font-medium text-slate-100">{ticket.customerFacts.title}</p>
-          <p className="mt-1 text-sm text-slate-300">{ticket.customerFacts.summary}</p>
-          <h3 className="mt-4 mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Evidence log</h3>
-          <EvidenceLog evidence={workspace.evidenceLog} />
-        </SidePanel>
-
-        <section aria-label="Machine" className="flex min-h-80 flex-1 flex-col rounded-md border border-slate-800 bg-slate-950/40">
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Machine</span>
-            <div className="flex items-center gap-2">
-              <Badge tone={poweredOn ? "warning" : "neutral"}>{poweredOn ? "Powered on" : "Powered off"}</Badge>
-              <Button type="button" variant="secondary" disabled={completed}
-                onClick={() => act(controller.setPower(poweredOn ? "off" : "on"), poweredOn ? "Machine powered off" : "Machine powered on")}>
-                {poweredOn ? "Power off" : "Power on"}
-              </Button>
-            </div>
-          </div>
-          <div className="flex-1 p-4">
-            <LabWorkbench controller={controller} workspace={workspace} templateId={ticket.id} onReset={report} />
-            <RepairActions
-              parts={workspace.parts}
-              poweredOn={poweredOn}
-              disabled={completed}
-              onInspect={(target) => runDiagnostic("inspect", target)}
-              onRepair={(operation, target) => act(controller.repair(operation, target), `${REPAIR_LABEL[operation]} done`)}
-            />
-          </div>
+    <LabWorkbench controller={controller} workspace={workspace} ticket={ticket} manualEdits repairFlight={repairFlight}
+      onInspectPart={completed ? undefined : (id) => {
+        const part = workspace.parts.find(({ instanceId }) => instanceId === id);
+        if (part) runDiagnostic("inspect", { kind: "part", instanceId: part.instanceId });
+      }}
+      sidebar={() => (
+        <>
+          <section className="ui-panel lab-section" aria-labelledby="diagnostics-heading" data-mobile-order="early">
+            <h2 id="diagnostics-heading" className="panel-heading mb-3"><Icon name="activity" size={18} />Diagnostics</h2>
+            <Diagnostics poweredOn={poweredOn} disabled={completed} boot={workspace.observedBoot} onRun={(tool) => runDiagnostic(tool, null)} />
+          </section>
+          <section className="ui-panel lab-section" aria-labelledby="clues-heading" data-mobile-order="early">
+            <h2 id="clues-heading" className="panel-heading mb-2"><Icon name="search" size={17} />Evidence
+              <span className="ml-auto text-xs text-slate-400">{workspace.evidenceLog.length} {workspace.evidenceLog.length === 1 ? "clue" : "clues"}</span>
+            </h2>
+            <EvidenceLog evidence={workspace.evidenceLog} parts={workspace.parts} />
+          </section>
+          <section className="ui-panel lab-section" aria-labelledby="diagnosis-heading">
+            <h2 id="diagnosis-heading" className="panel-heading mb-2"><Icon name="report" size={18} />Diagnosis</h2>
+            <DiagnosisField key={`${workspace.jobInstanceId}:${JSON.stringify(workspace.diagnosis)}`}
+              evidence={workspace.evidenceLog} current={workspace.diagnosis} parts={workspace.parts}
+              disabled={completed} onSubmit={(input) => act(controller.submitDiagnosis(input), "Diagnosis saved")} />
+          </section>
+        </>
+      )}
+      renderParts={() => (
+        <section className="ui-panel lab-section" aria-labelledby="repairs-heading" data-mobile-order="parts">
+          <h2 id="repairs-heading" className="panel-heading mb-2"><Icon name="wrench" size={18} />Inspect and repair</h2>
+          <RepairActions parts={workspace.parts} poweredOn={poweredOn} disabled={completed}
+            onInspect={(target) => runDiagnostic("inspect", target)}
+            onRepair={(operation, target) => {
+              const receipt = controller.repair(operation, target);
+              const updated = controller.getWorkspace();
+              const changed = updated && updated.revision !== workspace.revision;
+              if (receipt.ok && changed && target.kind === "part" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                const original = workspace.parts.find(({ instanceId }) => instanceId === target.instanceId);
+                const replacement = updated.parts.find(({ slot }) => slot.slotId === original?.slot.slotId && slot.ownerInstanceId === original.slot.ownerInstanceId);
+                if (replacement) setRepairFlight({
+                  kind: operation === "replace" ? "attach" : "reseat",
+                  id: replacement.instanceId, expected: { jobInstanceId: updated.jobInstanceId, revision: updated.revision },
+                });
+              }
+              act(receipt, changed ? repairMessage[operation] : operation === "reconnect" ? "Cable already connected" : "Part already in place");
+            }} />
         </section>
-
-        <SidePanel title="Diagnostics & diagnosis" width="wide">
-          <Diagnostics
-            poweredOn={poweredOn}
-            disabled={completed}
-            onRun={(tool) => runDiagnostic(tool, null)}
-          />
-          <hr className="my-4 border-slate-800" />
-          <DiagnosisField
-            key={`${workspace.jobInstanceId}/${JSON.stringify(workspace.diagnosis)}`}
-            evidence={workspace.evidenceLog}
-            current={workspace.diagnosis}
-            disabled={completed}
-            onSubmit={(input) => act(controller.submitDiagnosis(input), "Diagnosis saved")}
-          />
-        </SidePanel>
-      </div>
-
-      <section aria-label="Quote and check result" className="rounded-md border border-slate-800 bg-slate-900/60 p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Check result</h2>
-          {workspace.checking ? <Badge tone="accent">Checking…</Badge> : null}
-          <Button type="button" variant="primary" disabled={completed} onClick={check} className="ml-auto">
-            {result ? "Re-check" : "Check Result"}
-          </Button>
-          {result?.canDeliver ? (
-            <Button type="button" variant="secondary" disabled={completed}
-              onClick={() => act(controller.deliver(workspace.jobInstanceId, workspace.revision), "Job delivered to the customer")}>
-              {completed ? "Delivered" : "Hand over"}
-            </Button>
-          ) : null}
-        </div>
-        {result ? (
-          <LabResult result={result} />
-        ) : (
-          <StatePanel
-            variant="empty"
-            title="No result yet"
-            description="Gather evidence, repair the fault, submit a diagnosis, then run Check Result."
-          />
-        )}
-      </section>
-    </div>
+      )}
+      renderResult={() => workspace.result && <LabResult result={workspace.result} />}
+    />
   );
 }

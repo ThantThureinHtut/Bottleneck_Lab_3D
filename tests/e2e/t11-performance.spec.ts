@@ -52,6 +52,8 @@ test("records model transfers and actual WebGL frames during a 30-second orbit",
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.getByText("Loading part models…")).toHaveCount(0);
   const workbenchReadyMs = await page.evaluate(() => performance.now());
+  const modelNotes = page.getByText("About the 3D models", { exact: true });
+  if (await modelNotes.isVisible()) await modelNotes.click();
   const placeholders = await page.getByText("Some parts use development placeholders.", { exact: true }).isVisible();
   const schematics = await page.getByText("Some parts use schematic 3D models.", { exact: true }).isVisible();
   const unavailable = await page.getByText(/Some 3D models are unavailable/).isVisible();

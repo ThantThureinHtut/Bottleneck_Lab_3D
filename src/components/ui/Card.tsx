@@ -14,7 +14,7 @@ export function Card({
 }) {
   return (
     <Tag
-      className={`rounded-md border border-slate-700 bg-slate-800/60 p-4 ${className}`}
+      className={`ui-panel p-4 ${className}`}
     >
       {children}
     </Tag>

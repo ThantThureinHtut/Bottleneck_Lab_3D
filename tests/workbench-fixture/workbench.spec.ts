@@ -87,7 +87,8 @@ test("mouse uses one canvas, pointer capture and slot raycasts, with click sound
 
 test("keyboard builds the full fixture, then removes and undoes repeated edits", async ({ page }) => {
   await page.goto(fixture);
-  await page.getByLabel("Mute click").check();
+  await page.getByRole("button", { name: "Mute click", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Unmute click", exact: true })).toHaveAttribute("aria-pressed", "true");
   await caseButton(page).press("Space");
   await expect(page.getByLabel("Target slot")).toHaveValue("/bench");
   await page.getByRole("button", { name: "Install", exact: true }).press("Enter");

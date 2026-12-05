@@ -94,10 +94,10 @@ describe("T08 Repair flow", () => {
     h.expectOk({ type: "run-diagnostic", tool: "post", target: null });
     const ws = h.workspace();
 
-    const log = renderToStaticMarkup(<EvidenceLog evidence={ws.evidenceLog} />);
+    const log = renderToStaticMarkup(<EvidenceLog evidence={ws.evidenceLog} parts={ws.parts} />);
     expect(log).toContain("POST stopped at the DRAM");
 
-    const tools = renderToStaticMarkup(<Diagnostics poweredOn disabled={false} onRun={() => {}} />);
+    const tools = renderToStaticMarkup(<Diagnostics poweredOn boot={ws.observedBoot} disabled={false} onRun={() => {}} />);
     expect(tools).toContain("Run POST");
     expect(tools).toContain("Memory test");
 
@@ -108,9 +108,9 @@ describe("T08 Repair flow", () => {
     expect(actions).toContain("Reconnect");
 
     const diagnosis = renderToStaticMarkup(
-      <DiagnosisField evidence={ws.evidenceLog} current={null} disabled={false} onSubmit={() => {}} />,
+      <DiagnosisField evidence={ws.evidenceLog} parts={ws.parts} current={null} disabled={false} onSubmit={() => {}} />,
     );
-    expect(diagnosis).toContain("Suspected cause");
+    expect(diagnosis).toContain("What caused the problem?");
     expect(diagnosis).toContain("Submit diagnosis");
   });
 });
@@ -182,7 +182,7 @@ describe("T08 Upgrade flow", () => {
     const result = h.check();
     const html = renderToStaticMarkup(<LabResult result={result} baseline={ws.upgradeBaseline} />);
     expect(html).toContain("Baseline ratio");
-    expect(html).toContain("Change");
+    expect(html).toContain("+21 pts");
     expect(html).toContain("Quote");
   });
 });

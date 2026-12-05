@@ -5,6 +5,8 @@ import {
   useSyncExternalStore, type PointerEvent, type ReactNode,
 } from "react";
 import type { Matrix4 } from "three";
+import { IconButton } from "../components/ui/Button";
+import { Icon, partIcon } from "../components/ui/Icon";
 import { kindLabel } from "../components/ui/format";
 import { instanceId, type Catalog, type ComponentSpec } from "../domain/catalog";
 import type { CheckIdentity, SlotAddress } from "../domain/mission";
@@ -30,6 +32,33 @@ class ViewportBoundary extends Component<{ children: ReactNode }, { failed: bool
 
 type Drag = { pointer: number; source: HTMLButtonElement; part: ComponentSpec; expected: CheckIdentity; x: number; y: number; moved: boolean };
 type Undo = { expected: CheckIdentity; edit: WorkbenchEdit };
+type RevisionFlight = Flight & { expected: CheckIdentity };
+
+function PartsPanel({ render, onDetach, highlight }: {
+  render: NonNullable<WorkbenchProps["renderParts"]>;
+  onDetach: (id: string) => void;
+  highlight: string | null;
+}) {
+  return render(onDetach, highlight);
+}
+
+function Sidebar({ render, actions }: {
+  render: NonNullable<WorkbenchProps["sidebar"]>;
+  actions: WorkbenchInventoryActions;
+}) {
+  return <div className={styles.sidebar}>{render(actions)}</div>;
+}
+
+export type WorkbenchInventoryActions = {
+  select: (part: ComponentSpec | null) => void;
+  startDrag: (event: PointerEvent<HTMLButtonElement>, part: ComponentSpec) => void;
+  moveDrag: (event: PointerEvent<HTMLButtonElement>) => void;
+  finishDrag: (event: PointerEvent<HTMLButtonElement>) => boolean;
+  interrupt: () => void;
+  install: (part: ComponentSpec, slot: SlotAddress) => void;
+  problem: (part: ComponentSpec, slot: SlotAddress) => string | null;
+  canDrag: boolean;
+};
 
 const slotLabels: Record<string, string | undefined> = {
   bench: "Case bench",
@@ -59,10 +88,18 @@ export type WorkbenchProps = {
   inventory?: readonly ComponentSpec["id"][];
   /** Supply a validated local manifest for fixtures or per-mission asset packs. */
   manifest?: readonly ManifestEntry[];
+  sidebar?: (actions: WorkbenchInventoryActions) => ReactNode;
+  header?: ReactNode;
+  renderParts?: (detach: (id: string) => void, highlight: string | null) => ReactNode;
+  manualEdits?: boolean;
+  onFeedback?: (message: string, success: boolean, detail?: string) => void;
+  onInspectPart?: (id: string) => void;
+  repairFlight?: RevisionFlight | null;
 };
 
 export function Workbench({
   catalog, workspace, getWorkspace, commit, readOnly = false, inventory, manifest = manifestEntries,
+  sidebar, header, renderParts, manualEdits, onFeedback, onInspectPart, repairFlight,
 }: WorkbenchProps) {
   const dev = process.env.NODE_ENV === "development";
   const schematics = manifest === manifestEntries;
@@ -73,7 +110,8 @@ export function Workbench({
   const [partSearch, setPartSearch] = useState("");
   const [targetKey, setTargetKey] = useState("");
   const [detachId, setDetachId] = useState<WorkbenchEdit["instanceId"] | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<{ message: string; success: boolean } | null>(null);
+  const [lastChanged, setLastChanged] = useState<{ id: string; revision: number } | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [muted, setMuted] = useState(false);
   const [viewReady, setViewReady] = useState(false);
@@ -82,7 +120,8 @@ export function Workbench({
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const [dragSpec, setDragSpec] = useState<ComponentSpec | null>(null);
-  const [flight, setFlight] = useState<(Flight & { expected: CheckIdentity }) | null>(null);
+  const [flight, setFlight] = useState<RevisionFlight | null>(null);
+  const [finishedRepairFlight, setFinishedRepairFlight] = useState<Flight | null>(null);
   const [modelStatuses, setModelStatuses] = useState<Record<string, string>>({});
   const audio = useRef<AttachAudio | null>(null);
   const viewport = useRef<ViewportHandle | null>(null);
@@ -95,9 +134,26 @@ export function Workbench({
   const matchingSlots = new Set(catalog.slots.filter(({ accepts }) => accepts === selected?.kind).map(({ id }) => id));
   const occupiedSlots = new Set(workspace.parts.map(({ slot }) => addressKey(slot)));
   const targets = slotTargets(catalog, workspace).filter((slot) => matchingSlots.has(slot.slotId) && !occupiedSlots.has(addressKey(slot)));
+  // Keep occupied markers reachable during a drag so it can report the exact rejection.
   const target = targets.length === 1 ? targets[0] : targets.find((address) => addressKey(address) === targetKey);
   const locked = readOnly || workspace.power === "on";
+  const requestedFlight = repairFlight !== finishedRepairFlight && repairFlight && sameRevision(workspace, repairFlight.expected)
+    ? repairFlight : flight;
+  const activeFlight = requestedFlight && sameRevision(workspace, requestedFlight.expected) ? requestedFlight : null;
+
+  const finishFlight = useCallback((finished: Flight) => {
+    setFlight((current) => current === finished ? null : current);
+    if (finished === repairFlight) setFinishedRepairFlight(finished);
+  }, [repairFlight]);
   const undoEdit = undo && sameRevision(workspace, undo.expected) ? undo.edit : null;
+
+  useLayoutEffect(() => {
+    const viewport = stage.current;
+    if (!activeFlight || !viewReady || !viewport) return;
+    const bounds = viewport.getBoundingClientRect();
+    const visibleHeight = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
+    if (visibleHeight < Math.min(160, bounds.height / 2)) viewport.scrollIntoView({ block: "center" });
+  }, [activeFlight, viewReady]);
 
   // Reset job controls in place so the renderer and its model cache stay mounted.
   if (currentJob !== workspace.jobInstanceId) {
@@ -106,8 +162,9 @@ export function Workbench({
     setPartSearch("");
     setTargetKey("");
     setDetachId(null);
-    setStatus("");
+    setStatus(null);
     setUndo(null);
+    setLastChanged(null);
     setMuted(false);
     setDragSpec(null);
     setFlight(null);
@@ -132,7 +189,7 @@ export function Workbench({
   const interrupt = useCallback(() => {
     if (!drag.current) return;
     releaseDrag();
-    setStatus("Drag canceled.");
+    setStatus({ message: "Drag canceled.", success: false });
   }, [releaseDrag]);
 
   const register = useCallback((handle: ViewportHandle | null) => {
@@ -146,7 +203,7 @@ export function Workbench({
       const sameJob = drag.current.expected.jobInstanceId === workspace.jobInstanceId;
       releaseDrag();
       if (sameJob) {
-        setStatus(readOnly ? "This job is delivered." : locked ? "Power off before changing parts." : "The workbench changed. Try the edit again.");
+        setStatus({ success: false, message: readOnly ? "This job is delivered." : locked ? "Power off before changing parts." : "The workbench changed. Try the edit again." });
       }
     }
   }, [locked, readOnly, releaseDrag, workspace]);
@@ -168,13 +225,19 @@ export function Workbench({
     };
   }, [interrupt]);
 
+  function feedback(message: string, success: boolean, detail?: string) {
+    setStatus({ message: detail ? `${message} ${detail}` : message, success });
+    onFeedback?.(message, success, detail);
+  }
+
   function apply(expected: CheckIdentity, edit: WorkbenchEdit, from: Matrix4 | null = null, isUndo = false) {
     const before = getWorkspace().parts.find((part) => part.instanceId === edit.instanceId);
     const result = performEdit(catalog, expected, edit, getWorkspace, commit);
-    if (!result.ok) { setStatus(result.message); return; }
+    if (!result.ok) { feedback(result.message, false); return; }
     const identity = { jobInstanceId: result.workspace.jobInstanceId, revision: result.workspace.revision };
     if (edit.type === "attach") {
-      setFlight(from ? { id: edit.instanceId, from, expected: identity } : null);
+      setFlight(viewReady && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? { kind: "attach", id: edit.instanceId, from: from ?? undefined, expected: identity } : null);
       if (!muted) {
         try {
           audio.current ??= new AttachAudio();
@@ -182,13 +245,18 @@ export function Workbench({
         } catch { /* Audio can be disabled by the browser or device. */ }
       }
     } else {
-      setFlight(null);
+      const removed = layout.parts.find(({ id }) => id === edit.instanceId);
+      setFlight(viewReady && removed?.world && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? { kind: "detach", id: edit.instanceId, part: { ...removed, world: removed.world }, expected: identity } : null);
       setDetachId(null);
     }
     const inverse = edit.type === "attach" ? { type: "detach" as const, instanceId: edit.instanceId }
       : before && { type: "attach" as const, instanceId: before.instanceId, componentId: before.componentId, slot: before.slot };
     setUndo(isUndo || !inverse ? null : { expected: identity, edit: inverse });
-    setStatus(isUndo ? "Last change undone." : edit.type === "attach" ? "Part installed." : "Part removed.");
+    setInspectedId(null);
+    setLastChanged({ id: edit.instanceId, revision: identity.revision });
+    const part = catalog.components.find(({ id }) => id === (edit.type === "attach" ? edit.componentId : before?.componentId));
+    feedback(isUndo ? "Last change undone." : edit.type === "attach" ? "Part installed." : "Part removed.", true, sidebar ? part?.name : undefined);
   }
 
   function install(expected: CheckIdentity, part: ComponentSpec, slot: SlotAddress, from?: Matrix4 | null) {
@@ -196,12 +264,12 @@ export function Workbench({
     apply(expected, { type: "attach", instanceId: id, componentId: part.id, slot }, from);
   }
 
-  function selectPart(part: ComponentSpec) {
+  function selectPart(part: ComponentSpec | null) {
     setInspectedId(null);
-    if (part.id === selectedId) return;
-    setSelectedId(part.id);
+    if ((part?.id ?? null) === selectedId) return;
+    setSelectedId(part?.id ?? null);
     setTargetKey("");
-    setStatus("");
+    setStatus(null);
   }
 
   function startDrag(event: PointerEvent<HTMLButtonElement>, part: ComponentSpec) {
@@ -232,101 +300,61 @@ export function Workbench({
 
   function finishDrag(event: PointerEvent<HTMLButtonElement>) {
     const active = drag.current;
-    if (!active || active.pointer !== event.pointerId) return;
+    if (!active || active.pointer !== event.pointerId) return false;
     const current = getWorkspace();
     const hit = active.moved ? viewport.current?.move(event.clientX, event.clientY,
       (slot) => !attachmentProblem(catalog, current, active.part, slot)) : null;
     const from = hit?.from?.clone();
     releaseDrag();
-    if (!active.moved) return;
-    if (!sameRevision(current, active.expected)) { setStatus("The workbench changed. Try the edit again."); return; }
-    if (current.power === "on") { setStatus("Power off before changing parts."); return; }
-    if (!hit?.target) { setStatus("Drop the part on a slot marker."); return; }
-    install(active.expected, active.part, hit.target, from);
+    if (!active.moved) return false;
+    if (!sameRevision(current, active.expected)) feedback("The workbench changed. Try the edit again.", false);
+    else if (current.power === "on") feedback("Power off before changing parts.", false);
+    else if (!hit?.target) feedback("Drop the part on a slot marker.", false);
+    else install(active.expected, active.part, hit.target, from);
+    return true;
   }
 
   const manifestMissing = (!schematics && layout.assets.size === 0) || layout.parts.some(({ asset, world }) =>
     !asset || !world || modelStatuses[asset.id] === "unavailable");
   const manifestLoading = layout.parts.some(({ asset, world }) => world && asset
     && (!modelStatuses[asset.id] || modelStatuses[asset.id] === "loading"));
-  const credit = layout.parts.find(({ asset, world }) => world && asset?.credit && modelStatuses[asset.id] === "ready")?.asset?.credit;
+  const credits = [...new Set(layout.parts.flatMap(({ asset, world }) =>
+    world && asset?.credit && modelStatuses[asset.id] === "ready" ? [asset.credit] : [],
+  ))];
   const detachReason = detachId ? detachProblem(workspace, detachId) : null;
-  return (
-    <section className={styles.workbench} aria-label="PC workbench">
-      <div ref={stage} className={styles.viewport} data-workbench-viewport="">
-        {client ? (
-          <ViewportBoundary>
-            <Suspense fallback={loadingView}>
-              <Viewport jobInstanceId={workspace.jobInstanceId} register={register} layout={layout} dragSpec={dragSpec} dev={dev} schematics={schematics}
-                hideCase={hideCase} inspectedId={inspectedId} activeSlotIds={[...matchingSlots]}
-                flight={flight && sameRevision(workspace, flight.expected) ? flight : null}
-                reportModel={reportModel} />
-            </Suspense>
-          </ViewportBoundary>
-        ) : loadingView}
-        <div className={styles.viewTools}>
-          <button type="button" disabled={!viewReady} onClick={() => { setInspectedId(null); setHideCase(!hideCase); }}>{hideCase ? "Show case" : "Hide case"}</button>
-          <button type="button" onClick={() => {
-            if (document.fullscreenElement) void document.exitFullscreen();
-            else void stage.current?.requestFullscreen?.().catch(() => {});
-          }}>{expanded ? "Close expanded view" : "Expand view"}</button>
-          <button type="button" disabled={!viewReady} onClick={() => { setInspectedId(null); viewport.current?.resetView(); }}>Show all parts</button>
-        </div>
-        {inspectedId && <p className={styles.inspectionLabel}>{layout.parts.find(({ id }) => id === inspectedId)?.spec.name}</p>}
-      </div>
-      {workspace.parts.length > 0 && (
-        <details className={styles.parts}>
-          <summary>Inspect a component</summary>
-          <div className={styles.partList}>
-            {layout.parts.map(({ id, spec }) => (
-              <button type="button" key={id} disabled={!viewReady} onClick={() => {
-                viewport.current?.inspect(id);
-                setHideCase(false);
-                setInspectedId(id);
-                setStatus(`Inspecting ${spec.name}. Drag the view slowly to rotate.`);
-              }}>{kindLabel(spec.kind)} · {spec.name}</button>
-            ))}
-          </div>
-        </details>
-      )}
-      <div className={styles.tools}>
-        <button type="button" aria-label="Zoom in" disabled={!viewReady} onClick={() => viewport.current?.zoom(0.8)}>+</button>
-        <button type="button" aria-label="Zoom out" disabled={!viewReady} onClick={() => viewport.current?.zoom(1.25)}>−</button>
-        <button type="button" disabled={!viewReady} onClick={() => { setInspectedId(null); viewport.current?.resetView(); }}>Reset view</button>
-        <label><input type="checkbox" checked={muted} onChange={(event) => setMuted(event.target.checked)} /> Mute click</label>
-      </div>
-      {manifestMissing && (
-        <p role="status">{schematics ? "Some parts use schematic 3D models."
-          : dev ? "Some parts use development placeholders." : "Some 3D models are unavailable. Use the workbench controls below."}</p>
-      )}
-      {credit && <p>Representative 3D parts. {credit}.</p>}
-      {manifestLoading && <p role="status">Loading part models…</p>}
-      {workspace.power === "on" && !readOnly && <p role="status">Power off before changing parts.</p>}
-      {!locked && (
-        <p>{viewReady && <span className={styles.dragHelp}>Drag a part onto a glowing slot marker, or use the controls below. </span>}
-          <span className={viewReady ? styles.touchHelp : undefined}>Select a part and slot, then tap or press Install.</span>
-        </p>
-      )}
-      {!locked && <p className={styles.sectionHead}>Add parts with keyboard or touch (same as dragging)</p>}
+  const highlighted = lastChanged?.revision === workspace.revision ? lastChanged.id : null;
+  const inventoryActions: WorkbenchInventoryActions = {
+    select: selectPart, startDrag, moveDrag, finishDrag, interrupt,
+    install: (part, slot) => install(workspace, part, slot),
+    problem: (part, slot) => attachmentProblem(catalog, { ...workspace, power: "off" }, part, slot),
+    canDrag: viewReady && !locked,
+  };
+
+  function removePart(id: string) {
+    apply(workspace, { type: "detach", instanceId: instanceId.parse(id) });
+  }
+
+  const editor = (!sidebar || manualEdits) && (
+    <div className={styles.editor}>
+      {!locked && <p className="finding-caption">{viewReady ? "Select a part or drag it to a slot." : "Select a part and slot to install."}</p>}
       <fieldset disabled={locked} className={styles.parts}>
-        <legend>Available parts</legend>
+        <legend className="sr-only">Available parts</legend>
         <label htmlFor={`${formId}-search`}>Search parts</label>
-        <input id={`${formId}-search`} type="search" value={partSearch} onChange={(event) => setPartSearch(event.target.value)} />
+        <input className="ui-input" id={`${formId}-search`} type="search" value={partSearch} onChange={(event) => setPartSearch(event.target.value)} />
         <div className={styles.partList}>
           {visibleParts.map((part) => (
-            <button type="button" key={part.id} aria-pressed={part.id === selectedId}
+            <button className="ui-button ui-button-secondary" type="button" key={part.id} aria-pressed={part.id === selectedId}
               onClick={() => selectPart(part)} onPointerDown={(event) => startDrag(event, part)}
               onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={interrupt} onLostPointerCapture={interrupt}>
-              {part.name}
+              <Icon name={partIcon[part.kind]} size={15} />{part.name}
             </button>
           ))}
           {visibleParts.length === 0 && <p>No matching parts.</p>}
         </div>
       </fieldset>
-      {selected && !locked && <p className={styles.selectedPart}>Selected part · {selected.name}</p>}
       <div className={styles.tools}>
         <label htmlFor={`${formId}-slot`}>Target slot</label>
-        <select id={`${formId}-slot`} value={target ? addressKey(target) : ""} disabled={locked || targets.length === 0}
+        <select className="ui-input w-auto" id={`${formId}-slot`} value={target ? addressKey(target) : ""} disabled={locked || targets.length === 0}
           onChange={(event) => setTargetKey(event.target.value)}>
           {targets.length !== 1 && (
             <option value="">{!selected ? "Select a part first" : targets.length === 0 ? "No open slot for this part" : "Choose a slot"}</option>
@@ -336,13 +364,12 @@ export function Workbench({
             return <option key={key} value={key}>{slotLabel(address.slotId)}</option>;
           })}
         </select>
-        <button type="button" disabled={locked || !selected || !target}
-          onClick={() => { if (selected && target) install(workspace, selected, target); }}>Install</button>
+        <button className="ui-button ui-button-primary" type="button" disabled={locked || !selected || !target}
+          onClick={() => { if (selected && target) install(workspace, selected, target); }}><Icon name="plus" size={16} />Install</button>
       </div>
-      <p role="status" aria-live="polite" aria-atomic="true">{status}</p>
       <div className={styles.tools}>
         <label htmlFor={`${formId}-installed`}>Installed part</label>
-        <select id={`${formId}-installed`} value={workspace.parts.some(({ instanceId }) => instanceId === detachId) ? detachId ?? "" : ""}
+        <select className="ui-input w-auto" id={`${formId}-installed`} value={workspace.parts.some(({ instanceId }) => instanceId === detachId) ? detachId ?? "" : ""}
           disabled={locked} onChange={(event) => setDetachId(workspace.parts.find(({ instanceId }) => instanceId === event.target.value)?.instanceId ?? null)}>
           <option value="">Choose a part</option>
           {workspace.parts.map((part) => (
@@ -351,12 +378,98 @@ export function Workbench({
             </option>
           ))}
         </select>
-        <button type="button" disabled={locked || !detachId || !!detachReason}
-          onClick={() => { if (detachId) apply(workspace, { type: "detach", instanceId: detachId }); }}>Remove</button>
-        <button type="button" disabled={locked || !undoEdit || !undo}
-          onClick={() => { if (undo && undoEdit) apply(undo.expected, undoEdit, null, true); }}>Undo</button>
+        <IconButton icon="remove" label="Remove" disabled={locked || !detachId || !!detachReason}
+          onClick={() => { if (detachId) removePart(detachId); }} />
       </div>
       {!locked && detachReason && <p>{detachReason}</p>}
+    </div>
+  );
+
+  return (
+    <section className={`${styles.workbench} ${sidebar ? styles.withSidebar : ""}`} aria-label="PC workbench">
+      <div className={styles.mainColumn}>
+        <div className={`ui-panel ${styles.stagePanel}`}>
+          {header}
+          <div ref={stage} className={styles.viewport} data-workbench-viewport="" data-part-motion={activeFlight?.kind}>
+            {client ? (
+              <ViewportBoundary>
+                <Suspense fallback={loadingView}>
+                  <Viewport jobInstanceId={workspace.jobInstanceId} register={register} layout={layout} dragSpec={dragSpec} dev={dev} schematics={schematics}
+                    hideCase={hideCase && !activeFlight} inspectedId={activeFlight ? null : inspectedId} activeSlotIds={locked ? [] : targets.map(({ slotId }) => slotId)}
+                    flight={activeFlight} onFlightEnd={finishFlight}
+                    reportModel={reportModel} />
+                </Suspense>
+              </ViewportBoundary>
+            ) : loadingView}
+            <div className={styles.viewTools} aria-label="3D view controls" role="group">
+              <IconButton icon="plus" label="Zoom in" disabled={!viewReady} onClick={() => viewport.current?.zoom(0.8)} />
+              <IconButton icon="minus" label="Zoom out" disabled={!viewReady} onClick={() => viewport.current?.zoom(1.25)} />
+              <IconButton icon="focus" label="Reset view" disabled={!viewReady} onClick={() => { setInspectedId(null); viewport.current?.resetView(); }} />
+              <IconButton icon="layers" label={hideCase ? "Show case" : "Hide case"} aria-pressed={hideCase} disabled={!viewReady}
+                onClick={() => { setInspectedId(null); setHideCase(!hideCase); }} />
+              <IconButton icon={expanded ? "shrink" : "expand"} label={expanded ? "Close expanded view" : "Expand view"}
+                disabled={client && !document.fullscreenEnabled}
+                onClick={() => {
+                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+                  else void stage.current?.requestFullscreen?.().catch(() => {});
+                }} />
+              <IconButton icon={muted ? "mute" : "sound"} label={muted ? "Unmute click" : "Mute click"} aria-pressed={muted}
+                onClick={() => setMuted(!muted)} />
+            </div>
+            {activeFlight && (
+              <div className={styles.motionLabel} aria-hidden="true">
+                <Icon name={activeFlight.kind === "detach" ? "minus" : "activity"} size={16} />
+                {activeFlight.kind === "attach" ? "Installing" : activeFlight.kind === "detach" ? "Removing" : "Reseating"}
+              </div>
+            )}
+            {inspectedId && !activeFlight && <p className={styles.inspectionLabel}>{layout.parts.find(({ id }) => id === inspectedId)?.spec.name}</p>}
+            {viewReady && workspace.parts.length === 0 && !dragSpec && !activeFlight && (
+              <div className={styles.emptyStage}><Icon name="boxes" size={27} /><span>Empty bench</span><small>Install a case to get started</small></div>
+            )}
+            {viewReady && manifestLoading && <p className={styles.loadingModels} role="status">Loading part models…</p>}
+          </div>
+          <div className={styles.stageFooter}>
+            <span className={styles.stageStatus} role="status" aria-live="polite" aria-atomic="true">
+              {status ? <><Icon name={status.success ? "check" : "info"} size={16} /><span>{status.message}</span></> : viewReady ? "Drag the view to rotate" : "3D workbench"}
+            </span>
+            <IconButton icon="undo" label="Undo" disabled={locked || !undoEdit || !undo}
+              onClick={() => { if (undo && undoEdit) apply(undo.expected, undoEdit, null, true); }} />
+          </div>
+        </div>
+        {workspace.parts.length > 0 && (
+          <details className="disclosure">
+            <summary><Icon name="scan" size={17} />Inspect a component <span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+            <div className={`${styles.inspectList} px-3 pb-3`}>
+              {layout.parts.map(({ id, spec }) => (
+                <button className="ui-button ui-button-secondary" type="button" key={id} disabled={!viewReady && !onInspectPart}
+                  aria-pressed={inspectedId === id} aria-label={`${kindLabel(spec.kind)} · ${spec.name}`} onClick={() => {
+                    viewport.current?.inspect(id);
+                    setHideCase(false);
+                    setInspectedId(id);
+                    setStatus({ message: `Inspecting ${spec.name}.`, success: true });
+                    onInspectPart?.(id);
+                  }}><Icon name={partIcon[spec.kind]} size={16} />{kindLabel(spec.kind)}</button>
+              ))}
+            </div>
+          </details>
+        )}
+        {renderParts && <PartsPanel render={renderParts} onDetach={removePart} highlight={highlighted} />}
+        {sidebar && manualEdits ? (
+          <details className="disclosure">
+            <summary><Icon name="wrench" size={17} />Manual hardware changes <span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+            {editor}
+          </details>
+        ) : !sidebar ? editor : null}
+        {manifestMissing || credits.length > 0 ? (
+          <details className={styles.modelNotes} open={!sidebar || undefined}>
+            <summary>About the 3D models</summary>
+            {manifestMissing && <p>{schematics ? "Some parts use schematic 3D models."
+              : dev ? "Some parts use development placeholders." : "Some 3D models are unavailable. Use the workbench controls."}</p>}
+            {credits.length > 0 && <p>Representative 3D parts · {credits.join(" · ")}</p>}
+          </details>
+        ) : null}
+      </div>
+      {sidebar ? <Sidebar render={sidebar} actions={inventoryActions} /> : null}
     </section>
   );
 }

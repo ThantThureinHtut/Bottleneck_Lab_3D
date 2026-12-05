@@ -85,12 +85,83 @@
     {
       "id": "board-am5",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/board-am5.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "https://mint.gg/free-3d-models/computer-motherboard",
+      "license": "CC0-1.0",
+      "dimensionsMm": [
+        226,
+        244,
+        30
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am5-cpu-socket": {
+          "position": [
+            -0.0039104,
+            0.0663829,
+            0.017961
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am5-dimm-a1": {
+          "position": [
+            0.051246,
+            0.0676823,
+            0.0198682
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am5-pcie-x16": {
+          "position": [
+            -0.060983,
+            -0.0045644,
+            0.0190735
+          ],
+          "quaternion": [
+            0.7071067811865476,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        },
+        "am5-m2-1": {
+          "position": [
+            0.0053964,
+            0.0170056,
+            0.0158155
+          ],
+          "quaternion": [
+            0,
+            0,
+            1,
+            0
+          ]
+        }
+      },
+      "credit": "Mint (CC0)"
     },
     {
       "id": "cpu-am4",
@@ -137,12 +208,44 @@
     {
       "id": "cpu-am5",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/cpu-am5.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "https://mint.gg/free-3d-models/cpu-processor-chip",
+      "license": "CC0-1.0",
+      "dimensionsMm": [
+        40,
+        40,
+        5.5
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "am5-cooler-mount": {
+          "position": [
+            0,
+            0,
+            0.0055
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Mint (CC0)"
     },
     {
       "id": "gpu-dual",
@@ -205,22 +308,60 @@
     {
       "id": "ram-ddr4",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/ram-ddr4.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "https://mint.gg/free-3d-models/ram-memory-stick",
+      "license": "CC0-1.0",
+      "dimensionsMm": [
+        8,
+        133.35,
+        31
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Mint (CC0)"
     },
     {
       "id": "ram-ddr5",
       "priority": "P0",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/ram-ddr5.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "https://www.innerscene.com/tools/library/3d-parts/ddr5-ram-stick-376e4682",
+      "license": "CC0-1.0",
+      "dimensionsMm": [
+        6.1,
+        133.35,
+        43
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Innerscene (CC0)"
     },
     {
       "id": "psu-atx",
@@ -426,12 +567,31 @@
     {
       "id": "gpu-rx6600",
       "priority": "P1",
-      "status": "pending",
+      "status": "ready",
       "path": "/models/gpu-rx6600.v1.glb",
-      "source": null,
-      "license": null,
-      "dimensionsMm": null,
-      "anchors": {}
+      "source": "https://mint.gg/free-3d-models/graphics-card",
+      "license": "CC0-1.0",
+      "dimensionsMm": [
+        193,
+        120,
+        40
+      ],
+      "anchors": {
+        "mount": {
+          "position": [
+            -0.0391959,
+            -0.0424591,
+            0.0041261
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "credit": "Mint (CC0)"
     },
     {
       "id": "gpu-rx7800xt",

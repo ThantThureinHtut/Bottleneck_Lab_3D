@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 
 // One component for the three non-content states the UI rules require: loading,
 // error and empty (.kiro/steering/ui.md). Loading announces politely; error
@@ -28,9 +29,10 @@ export function StatePanel({
     <div
       role={role}
       aria-live={live}
-      className="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-slate-700 bg-slate-800/30 px-6 py-12 text-center"
+      className="ui-panel flex flex-col items-center justify-center gap-3 px-5 py-10 text-center"
     >
-      <p className={`text-sm font-medium ${tone}`}>{title}</p>
+      <span className="icon-tile"><Icon name={variant === "error" ? "warning" : variant === "loading" ? "activity" : "report"} /></span>
+      <p className={`text-base font-semibold ${tone}`}>{title}</p>
       {description ? (
         <p className="max-w-sm text-xs text-slate-400">{description}</p>
       ) : null}

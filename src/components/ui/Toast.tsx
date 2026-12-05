@@ -1,118 +1,61 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconButton } from "./Button";
+import { Icon, type IconName } from "./Icon";
 import type { BadgeTone } from "./Badge";
 
-// Transient on-screen feedback. Every semantic action (inspect, repair, diagnostic,
-// power) raises a toast so the technician sees the result where they are looking,
-// not only in a side log they have to notice (docs/UX.md: status after a semantic
-// change, with text + colour, never colour alone). Toasts stack, auto-dismiss, and
-// are read out through an aria-live region so keyboard and screen-reader users get
-// the same feedback.
-
 export type ToastTone = Extract<BadgeTone, "success" | "danger" | "warning" | "accent" | "neutral">;
+type ToastInput = { title: string; description?: string; tone: ToastTone };
+type Toast = ToastInput & { id: number };
+type ToastContextValue = { show: (toast: ToastInput) => void };
 
-export type Toast = {
-  id: number;
-  title: string;
-  description?: string;
-  tone: ToastTone;
-};
-
-type ToastInput = Omit<Toast, "id">;
-
-type ToastContextValue = {
-  show: (toast: ToastInput) => void;
-};
-
-const ToastContext = createContext<ToastContextValue | null>(null);
-
-const AUTO_DISMISS_MS = 4200;
-
-const TONE_STYLE: Record<ToastTone, { border: string; bar: string; label: string }> = {
-  success: { border: "border-emerald-700/70 bg-emerald-950/90", bar: "bg-emerald-400", label: "text-emerald-300" },
-  danger: { border: "border-rose-700/70 bg-rose-950/90", bar: "bg-rose-400", label: "text-rose-300" },
-  warning: { border: "border-amber-700/70 bg-amber-950/90", bar: "bg-amber-400", label: "text-amber-300" },
-  accent: { border: "border-sky-700/70 bg-sky-950/90", bar: "bg-sky-400", label: "text-sky-300" },
-  neutral: { border: "border-slate-600/70 bg-slate-900/95", bar: "bg-slate-400", label: "text-slate-300" },
-};
-
-const TONE_ICON: Record<ToastTone, string> = {
-  success: "✓",
-  danger: "✕",
-  warning: "!",
-  accent: "i",
-  neutral: "•",
-};
+const ToastContext = createContext<ToastContextValue>({ show: () => {} });
+const icons: Record<ToastTone, IconName> = { success: "check", danger: "warning", warning: "warning", accent: "info", neutral: "info" };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [announcement, setAnnouncement] = useState<{id: number; text: string} | null>(null);
   const nextId = useRef(1);
-
-  const dismiss = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
-  }, []);
-
+  const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
   const show = useCallback((toast: ToastInput) => {
     const id = nextId.current++;
-    setToasts((current) => [...current.slice(-3), { ...toast, id }]);
+    setAnnouncement({ id, text: [toast.title, toast.description].filter(Boolean).join(" ") });
+    setToasts((current) => [...current.slice(-1), { ...toast, id }]);
   }, []);
-
   const value = useMemo(() => ({ show }), [show]);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div
-        aria-live="assertive"
-        aria-atomic="false"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 px-4 pb-4 sm:bottom-4 sm:right-4 sm:left-auto sm:items-end sm:px-0 sm:pb-0"
-      >
-        {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
-        ))}
+      <div className="sr-only" role="status" aria-atomic="true">{announcement && <span key={announcement.id}>{announcement.text}</span>}</div>
+      <div className="toast-list" aria-label="Notifications">
+        {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />)}
       </div>
     </ToastContext.Provider>
   );
 }
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => onDismiss(toast.id), AUTO_DISMISS_MS);
+    if (paused) return;
+    const timer = window.setTimeout(() => onDismiss(toast.id), toast.tone === "danger" ? 6500 : 4500);
     return () => window.clearTimeout(timer);
-  }, [toast.id, onDismiss]);
-
-  const style = TONE_STYLE[toast.tone];
+  }, [toast.id, toast.tone, onDismiss, paused]);
 
   return (
-    <div
-      role="status"
-      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-lg border ${style.border} p-3 shadow-xl shadow-black/40`}
-    >
-      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-slate-950 ${style.bar}`}>
-        {TONE_ICON[toast.tone]}
-      </span>
+    <div className="toast-item" data-tone={toast.tone}
+      onMouseEnter={() => setPaused(true)} onMouseLeave={(event) => setPaused(event.currentTarget.contains(document.activeElement))}
+      onFocus={() => setPaused(true)} onBlur={(event) => setPaused(event.currentTarget.matches(":hover") || event.currentTarget.contains(event.relatedTarget))}>
+      <Icon name={icons[toast.tone]} size={19} />
       <div className="min-w-0 flex-1">
-        <p className={`text-sm font-semibold ${style.label}`}>{toast.title}</p>
-        {toast.description ? <p className="mt-0.5 text-sm text-slate-200">{toast.description}</p> : null}
+        <p className="text-sm font-semibold">{toast.title}</p>
+        {toast.description ? <p className="mt-0.5 text-xs text-slate-300">{toast.description}</p> : null}
       </div>
-      <button
-        type="button"
-        aria-label="Dismiss notification"
-        onClick={() => onDismiss(toast.id)}
-        className="shrink-0 rounded px-1 text-slate-400 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-      >
-        ✕
-      </button>
+      <IconButton icon="close" label="Dismiss notification" onClick={() => onDismiss(toast.id)} />
     </div>
   );
 }
 
-export function useToast(): ToastContextValue {
-  const context = useContext(ToastContext);
-  if (!context) {
-    // A no-op fallback keeps components usable in tests / outside the provider.
-    return { show: () => {} };
-  }
-  return context;
-}
+export function useToast() { return useContext(ToastContext); }

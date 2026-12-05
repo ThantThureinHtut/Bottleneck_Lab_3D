@@ -233,11 +233,11 @@ describe("T09 Coach route", () => {
     productionCatalog.generate.mockResolvedValue('{"title":"Customer ticket","customerText":"Customer scenario."}');
     for (const mission of demoBundle.missions) {
       const response = await productionCatalog.post(request({
-        ...identity, purpose: "mission", templateId: mission.id, jobInstanceId: `verify-${mission.mode}`,
+        ...identity, purpose: "mission", templateId: mission.id, jobInstanceId: `verify-${mission.id}`,
       }));
       expect(await response.json()).toMatchObject({ source: "gemini", title: "Customer ticket" });
     }
-    expect(productionCatalog.generate).toHaveBeenCalledTimes(3);
+    expect(productionCatalog.generate).toHaveBeenCalledTimes(demoBundle.missions.length);
   });
 
   it("rejects a witness that tries to make the same faulty part healthy", async () => {

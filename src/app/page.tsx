@@ -1,30 +1,23 @@
-import { PageHeader } from "../components/ui/PageHeader";
+import { Icon } from "../components/ui/Icon";
 import { TicketCard } from "../components/ui/TicketCard";
-import { StatePanel } from "../components/ui/StatePanel";
 import { demoTickets } from "../components/ui/mock-shell-data";
 
-// Job board: the three job types with the customer's symptom/goal, budget and
-// requirements. Accepting a ticket opens the shared workbench (docs/UX.md).
 export default function JobBoardPage() {
   return (
     <>
-      <PageHeader
-        title="Job board"
-        description="Accept a ticket to open the shared lab. Each job states the customer's goal, budget and the targets your build must meet."
-      />
-      {demoTickets.length === 0 ? (
-        <StatePanel
-          variant="empty"
-          title="No open tickets"
-          description="New service jobs appear here when customers drop off their machines."
-        />
-      ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {demoTickets.map((ticket) => (
-            <TicketCard key={ticket.id} ticket={ticket} />
-          ))}
+      <section className="job-hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <h1 id="hero-title"><Icon name="jobs" size={16} />Job board</h1>
+          <p>Learn PC hardware<br />by doing.</p>
+          <p>Pick a job to build, repair, or upgrade a PC in 3D.</p>
+        </div>
+      </section>
+      <section aria-labelledby="jobs-title">
+        <div className="job-board-heading"><h2 id="jobs-title">Choose a job</h2></div>
+        <ul className="jobs-grid">
+          {demoTickets.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} />)}
         </ul>
-      )}
+      </section>
     </>
   );
 }

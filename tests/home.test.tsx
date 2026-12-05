@@ -5,7 +5,7 @@ import { demoTickets } from "../src/components/ui/mock-shell-data";
 
 test("job board page renders the board heading", () => {
   const html = renderToStaticMarkup(<JobBoardPage />);
-  expect(html).toMatch(/<h1[^>]*>Job board<\/h1>/);
+  expect(html).toMatch(/<h1[^>]*>(?:.*>)?Job board<\/h1>/);
 });
 
 test("job board lists every demo ticket with an accept link to its lab", () => {

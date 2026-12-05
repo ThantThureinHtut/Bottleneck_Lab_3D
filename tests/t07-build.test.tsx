@@ -102,7 +102,7 @@ describe("T07 keyboard/select install", () => {
       <Inventory parts={[]} onInstall={() => {}} disabled={false} />,
     );
     expect(html).toContain('type="search"');
-    expect(html).toContain("Search inventory");
+    expect(html).toContain("Search parts");
     // Every demo part is listed and offers the Compare and Install actions.
     expect(html).toContain("Install");
     expect(html).toContain("Compare");

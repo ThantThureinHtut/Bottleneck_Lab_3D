@@ -113,7 +113,11 @@ export function buildLayout(
   const parts = workspace.parts.flatMap((part) => {
     const spec = specs.get(part.componentId);
     if (!spec) return [];
-    return [{ id: part.instanceId, spec, asset: assets.get(spec.assetId), world: partMatrix(part) }];
+    const owner = part.slot.ownerInstanceId ? installed.get(part.slot.ownerInstanceId) : null;
+    const ownerWorld = owner && partMatrix(owner);
+    const outward = ownerWorld ? new Vector3(0, 0, 1).transformDirection(ownerWorld)
+      : new Vector3(0, 1, 0);
+    return [{ id: part.instanceId, spec, asset: assets.get(spec.assetId), world: partMatrix(part), outward }];
   });
   const slots = slotTargets(catalog, workspace).flatMap((address) => {
     const world = targetMatrix(address);

@@ -14,14 +14,14 @@ export function specRows(part: ComponentSpec): { label: string; value: string }[
       ];
     case "motherboard":
       return [
-        { label: "Socket", value: part.socket ?? "Unknown" },
-        { label: "Memory", value: part.memoryType ?? "Unknown" },
+        { label: "Socket", value: part.socket?.toUpperCase() ?? "Unknown" },
+        { label: "Memory", value: part.memoryType?.toUpperCase() ?? "Unknown" },
         { label: "DIMM slots", value: formatOptional(part.dimmSlots) },
         { label: "PCIe", value: part.pcie ? `Gen ${part.pcie.generation} x${part.pcie.lanes}` : "Unknown" },
       ];
     case "cpu":
       return [
-        { label: "Socket", value: part.socket ?? "Unknown" },
+        { label: "Socket", value: part.socket?.toUpperCase() ?? "Unknown" },
         {
           label: "Integrated graphics",
           value: part.hasIntegratedGraphics === null ? "Unknown" : part.hasIntegratedGraphics ? "Yes" : "No",
@@ -37,7 +37,7 @@ export function specRows(part: ComponentSpec): { label: string; value: string }[
       ];
     case "ram":
       return [
-        { label: "Type", value: part.memoryType ?? "Unknown" },
+        { label: "Type", value: part.memoryType?.toUpperCase() ?? "Unknown" },
         { label: "Capacity", value: formatOptional(part.capacityGb, " GB") },
         { label: "Modules", value: formatOptional(part.modules) },
       ];
@@ -54,7 +54,7 @@ export function specRows(part: ComponentSpec): { label: string; value: string }[
       ];
     case "cooler":
       return [
-        { label: "Sockets", value: part.sockets?.join(", ") ?? "Unknown" },
+        { label: "Sockets", value: part.sockets?.map((socket) => socket.toUpperCase()).join(", ") ?? "Unknown" },
         { label: "Height", value: formatOptional(part.heightMm, " mm") },
         { label: "Cooling capacity", value: formatOptional(part.coolingCapacityW, " W") },
       ];

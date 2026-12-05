@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { LinkButton } from "../../../components/ui/Button";
-import { Badge } from "../../../components/ui/Badge";
+import { Icon } from "../../../components/ui/Icon";
 import { findTicket } from "../../../components/ui/mock-shell-data";
-import { modeLabel } from "../../../components/ui/format";
 import { ReportView } from "../../../features/report/ReportView";
 
 // Handover report for one job. The report reads the delivered result from the versioned
@@ -23,20 +22,19 @@ export default async function ReportPage({
   return (
     <>
       <PageHeader
-        title={`Report — ${ticket.customerFacts.title}`}
-        description={ticket.customerFacts.summary}
+        title={ticket.customerFacts.title}
+        description="Service report"
         actions={
           <>
-            <Badge tone="accent">{modeLabel(ticket.mode)}</Badge>
             <LinkButton href="/report" variant="secondary">
-              All reports
+              <Icon name="back" size={16} />Reports
             </LinkButton>
           </>
         }
       />
       <section
         aria-label="Service report"
-        className="rounded-md border border-slate-800 bg-slate-900/60 p-4"
+        className="grid gap-3"
       >
         <ReportView jobId={ticket.id} mode={ticket.mode} />
       </section>

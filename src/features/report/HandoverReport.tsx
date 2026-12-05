@@ -1,90 +1,49 @@
 import type { CheckResult, WorkloadResult } from "../../domain/result";
-import { Badge } from "../../components/ui/Badge";
-import { SpecList } from "../../components/ui/PageHeader";
+import { Icon } from "../../components/ui/Icon";
 import { ScoreBreakdown } from "../../components/ui/ScoreBreakdown";
-import { formatRatio } from "../../components/ui/format";
+import { formatRatio, formatSen } from "../../components/ui/format";
 import { QuotePanel } from "../shared/QuotePanel";
 import { ResultFindings } from "../shared/ResultFindings";
 import { levelForXp } from "./levels";
 
-// The handover report for one delivered job: the deterministic score breakdown, the
-// quotation (parts, labour, total, customer budget, retained parts), the simulated
-// workload, the categorised findings and evidence, and the XP the delivery earned with
-// the resulting level. Every number is read from the engine's CheckResult or the save
-// ledger; nothing is recomputed or re-scored in JSX (.kiro/steering/ui.md).
-//
-// Simulated vs market: the workload figures carry an explicit "(simulated)" label and
-// the quote is "(demo pricing)" — the catalog's priceKind is `demo`, never a live
-// market price (AGENTS.md: all simulated outputs labelled; quote.priceKind is "demo").
-//
-// This component is shown only for a delivered job whose result matches the delivered
-// revision; a stale result is filtered out by the caller before it reaches here, so the
-// report never presents a verdict that no longer describes the build.
-
-export function HandoverReport({
-  result,
-  mode,
-  baseline,
-  xpAfter,
-}: {
-  result: CheckResult;
-  mode: "build" | "repair" | "upgrade";
-  baseline?: WorkloadResult | null;
-  // Total XP in the ledger after this delivery. The score it awarded is result.score.
-  xpAfter: number;
+export function HandoverReport({ result, mode, baseline, xpAfter }: {
+  result: CheckResult; mode: "build" | "repair" | "upgrade"; baseline?: WorkloadResult | null; xpAfter: number;
 }) {
-  const { workload, bootStatus } = result;
-  const awarded = result.score.totalPoints;
+  const { workload, bootStatus, score, quote } = result;
   const progress = levelForXp(xpAfter);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="success">Delivered</Badge>
-        <span className="text-xs text-slate-400">Revision {result.revision}</span>
-        <span className="text-xs text-slate-500">
-          Boot: {bootStatus.status === "stopped" ? `stopped at ${bootStatus.stage.toUpperCase()}` : bootStatus.status}
-        </span>
-      </div>
-
-      <div className="rounded border border-slate-700/70 bg-slate-950/40 p-3">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Reward</h3>
-        <SpecList
-          rows={[
-            { label: "Score awarded as XP", value: `+${awarded} XP` },
-            { label: "Technician level", value: progress.level },
-            {
-              label: "Progress to next level",
-              value: `${progress.xpIntoLevel} / ${progress.xpForLevel} XP`,
-            },
-          ]}
-        />
-      </div>
-
-      <ScoreBreakdown score={result.score} mode={mode} />
-
-      <ResultFindings result={result} />
-
-      <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Quotation <span className="font-normal normal-case text-slate-500">(demo pricing)</span>
-        </h3>
-        <QuotePanel quote={result.quote} />
-      </div>
-
-      <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Workload <span className="font-normal normal-case text-slate-500">(simulated, not a measured benchmark)</span>
-        </h3>
-        <SpecList
-          rows={[
-            { label: "Limiting dimension", value: workload.limitingDimension ?? "—" },
-            { label: "Limiting ratio", value: formatRatio(workload.limitingRatio) },
-            ...(baseline
-              ? [{ label: "Baseline ratio", value: formatRatio(baseline.limitingRatio) }]
-              : []),
-          ]}
-        />
+    <div className="report-layout">
+      <section className="ui-panel report-award" aria-labelledby="award-heading">
+        <span className="icon-tile"><Icon name="trophy" size={23} /></span>
+        <div>
+          <h2 id="award-heading">Job delivered</h2>
+          <p className="finding-caption">Technician level {progress.level}</p>
+        </div>
+        <strong>+{score.totalPoints} XP</strong>
+        <label className="col-span-full grid gap-1 text-xs text-slate-300">
+          Progress to next level · {progress.xpIntoLevel} / {progress.xpForLevel} XP
+          <progress value={progress.xpIntoLevel} max={progress.xpForLevel} />
+        </label>
+      </section>
+      <section className="ui-panel lab-section"><ScoreBreakdown score={score} mode={mode} /></section>
+      <section className="ui-panel lab-section" aria-label="Job totals">
+        <h3 className="panel-heading mb-2"><Icon name="report" size={18} />Job totals</h3>
+        <div className="baseline-metrics">
+          <div><span>Quote (demo pricing)</span><strong>{formatSen(quote.totalSen)}</strong></div>
+          <div>
+            <span>Workload (simulated)</span><strong>{formatRatio(workload.limitingRatio)}</strong>
+            {baseline && <span>Before {formatRatio(baseline.limitingRatio)}</span>}
+          </div>
+        </div>
+        {bootStatus.status === "passed" && <p className="mt-2 finding-caption">POST passed</p>}
+      </section>
+      <div className="report-details grid gap-3">
+        {result.findings.length > 0 && <ResultFindings result={result} />}
+        <details className="disclosure">
+          <summary>Quote breakdown <span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+          <div className="px-3 pb-3"><QuotePanel quote={quote} /></div>
+        </details>
       </div>
     </div>
   );

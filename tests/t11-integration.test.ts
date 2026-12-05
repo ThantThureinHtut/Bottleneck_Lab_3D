@@ -58,7 +58,7 @@ describe("T11 production data and integration", () => {
     },
   );
 
-  it.each([build, repair, upgrade])("positions reviewed models and schematic parts in $mode", (mission) => {
+  it.each([build, repair, upgrade])("positions reviewed models in $mode", (mission) => {
     const lab = createLabSession(mission.id, mission.id, storage());
     const workspace = { ...lab.getWorkspace()!, parts: mission.witnessSolution.installed };
     const { parts, slots } = buildLayout(demoBundle.catalog, workspace, manifestEntries, false, true);
@@ -68,8 +68,8 @@ describe("T11 production data and integration", () => {
     const path = (kind: string) => parts.find(({ spec }) => spec.kind === kind)?.asset?.path;
     expect(path("case")).toBe("/models/case-atx.v1.glb");
     expect(path("psu")).toBe("/models/psu-atx.v1.glb");
-    expect(path("motherboard")).toBe(mission.mode === "build" ? "/models/board-am4.v1.glb" : undefined);
-    const gpuPaths = { build: undefined, repair: "/models/gpu-rtx4060.v1.glb", upgrade: "/models/gpu-dual.v1.glb" };
+    expect(path("motherboard")).toBe(mission.mode === "build" ? "/models/board-am4.v1.glb" : "/models/board-am5.v1.glb");
+    const gpuPaths = { build: "/models/gpu-rx6600.v1.glb", repair: "/models/gpu-rtx4060.v1.glb", upgrade: "/models/gpu-dual.v1.glb" };
     expect(path("gpu")).toBe(gpuPaths[mission.mode]);
 
     for (const { id, world, asset } of parts) {
@@ -78,6 +78,50 @@ describe("T11 production data and integration", () => {
       const mount = world!.clone().multiply(mountMatrix(asset));
       mount.elements.forEach((value, index) => expect(value).toBeCloseTo(target.world.elements[index], 8));
     }
+  });
+
+  it.each(demoBundle.missions.slice(3))("completes the new job $id using normal lab actions", (mission) => {
+    const lab = createLabSession(mission.id, mission.id, storage());
+    const perform = (action: unknown) => expect(lab.dispatch(action)).toEqual({ ok: true });
+    const diagnostic = (tool: string) => perform({ type: "run-diagnostic", tool, target: null });
+    if (mission.mode === "repair") {
+      const [fault] = mission.faults;
+      const template = demoBundle.faultTemplates.find(({ id }) => id === fault.templateId)!;
+      perform({ type: "set-power", power: "on" });
+      diagnostic("post");
+      diagnostic(template.verifyWith);
+      expect(lab.getWorkspace()!.evidenceLog.at(-1)?.outcome).toBe("fail");
+      perform({ type: "set-power", power: "off" });
+      perform({ type: "repair", operation: template.allowedRepairs[0], target: fault.target });
+      perform({ type: "set-power", power: "on" });
+      diagnostic("post");
+      diagnostic(template.verifyWith);
+      expect(lab.getWorkspace()!.evidenceLog.at(-1)?.outcome).toBe("pass");
+      perform({ type: "submit-diagnosis", diagnosis: { selectedCauses: [template.code], evidenceIds: [] } });
+    } else {
+      const witness = mission.witnessSolution.installed;
+      if (mission.mode === "upgrade") {
+        lab.check();
+        const blockers = lab.getWorkspace()?.result?.findings.filter(({ severity }) => severity === "blocking");
+        expect(blockers?.length).toBeGreaterThan(0);
+        expect(blockers?.every(({ code }) => code === "workload-target-unmet")).toBe(true);
+        for (const { instanceId } of mission.startingBuild) {
+          if (!witness.some((part) => part.instanceId === instanceId)) perform({ type: "detach", instanceId });
+        }
+      }
+      const retained = new Set(lab.getWorkspace()!.parts.map(({ instanceId }) => instanceId));
+      for (const part of witness) if (!retained.has(part.instanceId)) attach(lab, part);
+      connect(lab);
+    }
+
+    lab.check();
+    const finished = lab.getWorkspace()!;
+    expect(finished.result?.findings.filter(({ severity }) => severity === "blocking")).toEqual([]);
+    expect(finished.result).toMatchObject({
+      canDeliver: true, quote: { totalSen: mission.witnessSolution.feasibleCostSen },
+    });
+    perform({ type: "deliver", jobInstanceId: finished.jobInstanceId, revision: finished.revision });
+    expect(lab.getWorkspace()?.completed).toBe(true);
   });
 
   it("passes the Build, charges RM 3,412, and preserves progress and once-only XP across reload and ten resets", () => {

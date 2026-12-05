@@ -399,6 +399,29 @@ export const components: ComponentSpec[] = [
     workloadIndices: { provenance: "simulated", indexByDimension: { storage: 70 } },
   },
 
+  {
+    id: "ssd-wd-blue-sn580-500gb",
+    kind: "storage",
+    name: "WD Blue SN580 500GB NVMe SSD",
+    provenance: {
+      synthetic: false,
+      manufacturer: "Western Digital",
+      sku: "WDS500G3B0E",
+      sourceUrl:
+        "https://documents.sandisk.com/content/dam/asset-library/en_us/assets/public/western-digital/product/internal-drives/wd-blue-ssd/product-brief-wd-blue-sn580-nvme-ssd.pdf",
+      verifiedAt: "2026-12-06",
+    },
+    priceSen: 15900,
+    priceKind: "demo",
+    assetId: "ssd-m2",
+    dimensionsMm: [22, 80, 2.38],
+    form: "m2-2280",
+    interface: "nvme",
+    capacityGb: 500,
+    estimatedDrawW: null,
+    workloadIndices: { provenance: "simulated", indexByDimension: { storage: 55 } },
+  },
+
   // ---- Cooler ----------------------------------------------------------------
   {
     id: "cooler-cm-hyper-212-black",

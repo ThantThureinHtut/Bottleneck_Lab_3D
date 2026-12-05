@@ -4,8 +4,8 @@ import type { PublicTicket } from "../../domain/mission";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { StatePanel } from "../../components/ui/StatePanel";
 import { LinkButton } from "../../components/ui/Button";
-import { Badge } from "../../components/ui/Badge";
-import { modeLabel } from "../../components/ui/format";
+import { Icon } from "../../components/ui/Icon";
+import { ModeLabel } from "../../components/ui/TicketCard";
 import { useSavedGame } from "./useSavedGame";
 
 // Reports index. One entry per delivered job, read from the versioned local save. XP is
@@ -24,7 +24,7 @@ export function ReportsIndex({ tickets }: { tickets: PublicTicket[] }) {
       <StatePanel
         variant="empty"
         title="No reports yet"
-        description="Accept a job and deliver a passing result to generate its service report."
+        description="Finish a job to earn XP and see your service report."
         action={<LinkButton href="/">Go to job board</LinkButton>}
       />
     );
@@ -34,12 +34,10 @@ export function ReportsIndex({ tickets }: { tickets: PublicTicket[] }) {
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {completed.map((ticket) => (
         <Card key={ticket.id} as="li" className="flex flex-col gap-3">
-          <CardHeader
-            title={ticket.customerFacts.title}
-            badge={<Badge tone="accent">{modeLabel(ticket.mode)}</Badge>}
-          />
+          <ModeLabel mode={ticket.mode} />
+          <CardHeader title={ticket.customerFacts.title} />
           <LinkButton href={`/report/${ticket.id}`} variant="secondary" className="mt-auto">
-            View report
+            View report <Icon name="arrow" size={16} />
           </LinkButton>
         </Card>
       ))}

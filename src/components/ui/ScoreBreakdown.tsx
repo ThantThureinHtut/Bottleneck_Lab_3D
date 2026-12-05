@@ -1,5 +1,5 @@
 import type { Score } from "../../domain/result";
-import { SpecList } from "./PageHeader";
+import { Icon } from "./Icon";
 
 // The deterministic score breakdown (docs/DOMAIN.md Scoring: 100 points split across
 // diagnosis/requirements 30, technical 30, cost efficiency 20, procedure 10, verified
@@ -39,23 +39,17 @@ export function ScoreBreakdown({
 
   return (
     <div>
-      <h3 className="mb-2 flex items-baseline justify-between text-xs font-semibold uppercase tracking-wide text-slate-400">
-        <span>Score breakdown</span>
-        <span className="text-sm font-semibold normal-case tracking-normal text-slate-100">
-          {score.totalPoints} / 100
-        </span>
+      <h3 className="panel-heading mb-2"><Icon name="trophy" size={18} />Score breakdown
+        <span className="ml-auto text-sm">{score.totalPoints} / 100</span>
       </h3>
-      <SpecList
-        rows={rows.map((row) => ({
-          label: row.label,
-          value: (
-            <span className="text-slate-100">
-              {score[row.key]}
-              <span className="text-slate-500"> / {row.max}</span>
-            </span>
-          ),
-        }))}
-      />
+      <ul className="grid gap-1.5">
+        {rows.map((row) => (
+          <li key={row.key} className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-slate-300">{row.label}</span>
+            <strong className="whitespace-nowrap">{score[row.key]} <span className="text-xs font-normal text-slate-400">/ {row.max}</span></strong>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -3,87 +3,56 @@
 import { useState } from "react";
 import type { WorkspaceView } from "../../store/selectors";
 import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { CAUSE_LABELS, evidenceLine, type FaultCode } from "../shared/diagnostics-copy";
 import type { DiagnosisInput } from "../shared/useGameController";
+import { evidenceLabel } from "./EvidenceLog";
 
-// The technician's diagnosis: one or more suspected causes, optionally backed by cited
-// evidence from the log. The engine checks the diagnosis against the seeded faults and
-// the cited evidence (docs/DOMAIN.md: correct diagnosis needs submitted evidence or a
-// selected cause, not brute-force repair). Offering the full cause list avoids hinting
-// which fault is present. The submit is gated on at least one cause or one citation.
-export function DiagnosisField({
-  evidence,
-  current,
-  disabled,
-  onSubmit,
-}: {
+export function DiagnosisField({ evidence, current, parts, disabled, onSubmit }: {
   evidence: WorkspaceView["evidenceLog"];
   current: WorkspaceView["diagnosis"];
+  parts: WorkspaceView["parts"];
   disabled: boolean;
   onSubmit: (input: DiagnosisInput) => void;
 }) {
   const [causes, setCauses] = useState<FaultCode[]>(current?.selectedCauses ?? []);
   const [citations, setCitations] = useState<string[]>(current?.evidenceIds ?? []);
-
   const toggle = <T,>(set: (fn: (prev: T[]) => T[]) => void, value: T) =>
-    set((prev) => (prev.includes(value) ? prev.filter((entry) => entry !== value) : [...prev, value]));
-
-  const canSubmit = !disabled && (causes.length > 0 || citations.length > 0);
+    set((prev) => prev.includes(value) ? prev.filter((entry) => entry !== value) : [...prev, value]);
+  const dirty = !current || causes.length !== current.selectedCauses.length || citations.length !== current.evidenceIds.length
+    || causes.some((cause) => !current.selectedCauses.includes(cause)) || citations.some((id) => !current.evidenceIds.some((previous) => previous === id));
 
   return (
-    <div className="flex flex-col gap-3">
-      <fieldset className="flex flex-col gap-1">
-        <legend className="text-xs font-semibold uppercase tracking-wide text-slate-400">Suspected cause</legend>
+    <div className="grid gap-3">
+      <fieldset className="diagnosis-options" disabled={disabled}>
+        <legend className="mb-2 finding-caption">What caused the problem?</legend>
         {CAUSE_LABELS.map(({ code, label }) => (
-          <label key={code} className="flex items-center gap-2 text-sm text-slate-200">
-            <input
-              type="checkbox"
-              checked={causes.includes(code)}
-              disabled={disabled}
-              onChange={() => toggle<FaultCode>(setCauses, code)}
-              className="h-4 w-4 accent-sky-500"
-            />
+          <label key={code} className="text-sm">
+            <input type="checkbox" checked={causes.includes(code)} onChange={() => toggle<FaultCode>(setCauses, code)} />
             {label}
           </label>
         ))}
       </fieldset>
 
-      <fieldset className="flex flex-col gap-1">
-        <legend className="text-xs font-semibold uppercase tracking-wide text-slate-400">Cite evidence (optional)</legend>
-        {evidence.length === 0 ? (
-          <p className="text-xs text-slate-500">Run diagnostics to cite supporting evidence.</p>
-        ) : (
-          evidence.map((entry) => (
-            <label key={entry.id} className="flex items-start gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={citations.includes(entry.id)}
-                disabled={disabled}
-                onChange={() => toggle<string>(setCitations, entry.id)}
-                className="mt-0.5 h-4 w-4 accent-sky-500"
-              />
-              <span>
-                <span className="font-mono text-[11px] text-slate-500">{entry.tool}/{entry.outcome}</span>{" "}
-                {evidenceLine(entry)}
-              </span>
-            </label>
-          ))
-        )}
-      </fieldset>
+      {evidence.length > 0 && (
+        <details className="disclosure">
+          <summary>Cite a clue {citations.length ? `(${citations.length})` : "(optional)"}<span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+          <fieldset className="diagnosis-options max-h-64 overflow-auto px-2 pb-2" disabled={disabled}>
+            <legend className="sr-only">Choose supporting evidence</legend>
+            {evidence.slice().reverse().map((entry) => (
+              <label key={entry.id} className="text-xs">
+                <input type="checkbox" checked={citations.includes(entry.id)} onChange={() => toggle<string>(setCitations, entry.id)} />
+                <span><strong className="block">{evidenceLabel(entry, parts)}</strong>{evidenceLine(entry)}</span>
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      )}
 
-      <Button
-        type="button"
-        variant="primary"
-        disabled={!canSubmit}
-        onClick={() => onSubmit({ selectedCauses: causes, evidenceIds: citations })}
-      >
-        Submit diagnosis
+      <Button disabled={disabled || !dirty || causes.length + citations.length === 0}
+        onClick={() => onSubmit({ selectedCauses: causes, evidenceIds: citations })}>
+        <Icon name="check" size={16} />{current && !dirty ? "Diagnosis saved" : "Submit diagnosis"}
       </Button>
-      {current ? (
-        <p className="text-xs text-emerald-300" role="status">
-          Diagnosis submitted. Re-check to confirm it is verified.
-        </p>
-      ) : null}
     </div>
   );
 }

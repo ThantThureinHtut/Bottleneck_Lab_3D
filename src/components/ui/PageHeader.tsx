@@ -12,11 +12,11 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="page-heading">
       <div>
-        <h1 className="text-xl font-semibold text-white">{title}</h1>
+        <h1>{title}</h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{description}</p>
+          <p>{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
@@ -28,11 +28,11 @@ export function PageHeader({
 // are passed through pre-formatted by the caller (never silently coerced to zero).
 export function SpecList({ rows }: { rows: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
       {rows.map((row) => (
         <div key={row.label} className="contents">
           <dt className="text-slate-400">{row.label}</dt>
-          <dd className="text-right text-slate-100">{row.value}</dd>
+          <dd className="break-words text-right text-slate-100">{row.value}</dd>
         </div>
       ))}
     </dl>

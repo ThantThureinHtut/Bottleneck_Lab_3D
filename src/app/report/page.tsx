@@ -10,7 +10,7 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Delivered jobs and their service reports. Each report records the result, quote and evidence for one completed ticket."
+        description="Review your latest handover, score, and quote."
       />
       <ReportsIndex tickets={demoTickets} />
     </>

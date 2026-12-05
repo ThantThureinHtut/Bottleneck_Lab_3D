@@ -1,3 +1,4 @@
+import { Icon, partIcon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { ComponentCard } from "../../components/ui/ComponentCard";
 import { StatePanel } from "../../components/ui/StatePanel";
@@ -30,21 +31,22 @@ export default function CatalogPage() {
     <>
       <PageHeader
         title="Catalog"
-        description="Every selectable part, with manufacturer sources where the specification is verified. Prices and performance indices are demo values, never manufacturer claims."
+        description="Explore PC parts, compare specs, and see what fits your build."
       />
-      <div className="flex flex-col gap-8">
+      <nav className="catalog-nav" aria-label="Part categories">
+        {groups.map(({ kind }) => (
+          <a className="ui-button ui-button-secondary" key={kind} href={`#cat-${kind}`}>
+            <Icon name={partIcon[kind]} size={16} />{kindLabel(kind)}
+          </a>
+        ))}
+      </nav>
+      <div className="grid gap-6">
         {groups.map((group) => (
           <section key={group.kind} aria-labelledby={`cat-${group.kind}`}>
-            <h2
-              id={`cat-${group.kind}`}
-              className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400"
-            >
-              {kindLabel(group.kind)}
-              <span className="ml-2 font-normal text-slate-600">
-                {group.parts.length}
-              </span>
+            <h2 id={`cat-${group.kind}`} className="panel-heading mb-3">
+              <Icon name={partIcon[group.kind]} size={19} />{kindLabel(group.kind)}
             </h2>
-            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {group.parts.map((part) => (
                 <ComponentCard key={part.id} part={part} />
               ))}

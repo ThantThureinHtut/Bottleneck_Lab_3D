@@ -1,161 +1,73 @@
-"use client";
-
 import type { WorkspaceView } from "../../store/selectors";
+import { Icon, type IconName } from "../../components/ui/Icon";
+import { componentSpec } from "./catalog-lookup";
 
-// A plain-English guide shown at the top of every lab. It reads the real public
-// workspace projection and tells the player which step they are on and what to do next.
-// It never decides hardware, price, pass/fail or XP; those come from the engine. It only
-// summarises visible state (parts on the bench, power, evidence, diagnosis, the last
-// Check Result) into one short instruction, so a first-time player always knows the
-// next click.
-
-type Step = { key: string; label: string };
-
-const STEPS: Record<WorkspaceView["mode"], Step[]> = {
+const steps = {
   build: [
-    { key: "read", label: "Read the order" },
-    { key: "pick", label: "Pick parts" },
-    { key: "install", label: "Install & connect" },
-    { key: "check", label: "Check the PC" },
-    { key: "handover", label: "Hand over" },
+    { label: "Install", icon: "plus" }, { label: "Connect", icon: "plug" },
+    { label: "Check", icon: "activity" }, { label: "Hand over", icon: "trophy" },
   ],
   repair: [
-    { key: "read", label: "Read symptoms" },
-    { key: "diagnose", label: "Power on & test" },
-    { key: "repair", label: "Power off & fix" },
-    { key: "submit", label: "Submit diagnosis" },
-    { key: "handover", label: "Check & hand over" },
+    { label: "Test", icon: "activity" }, { label: "Repair", icon: "wrench" },
+    { label: "Diagnose", icon: "report" }, { label: "Hand over", icon: "trophy" },
   ],
   upgrade: [
-    { key: "read", label: "Read the target" },
-    { key: "inspect", label: "Inspect the PC" },
-    { key: "install", label: "Swap parts" },
-    { key: "check", label: "Compare & price" },
-    { key: "handover", label: "Hand over" },
+    { label: "Inspect", icon: "scan" }, { label: "Swap", icon: "compare" },
+    { label: "Check", icon: "activity" }, { label: "Hand over", icon: "trophy" },
   ],
-};
+} satisfies Record<WorkspaceView["mode"], { label: string; icon: IconName }[]>;
 
-// The expected component kinds a finished Build needs, used only to word a friendly hint
-// about what is still missing. The engine remains the authority on completeness.
-const BUILD_KINDS: { kind: string; label: string }[] = [
-  { kind: "case", label: "a case" },
-  { kind: "motherboard", label: "a motherboard" },
-  { kind: "cpu", label: "a CPU" },
-  { kind: "cooler", label: "a cooler" },
-  { kind: "ram", label: "memory" },
-  { kind: "storage", label: "storage" },
-  { kind: "psu", label: "a power supply" },
-  { kind: "gpu", label: "a graphics card" },
-];
+function next(workspace: WorkspaceView, needsGpu: boolean): { step: number; text: string } {
+  const { completed, result, parts, power } = workspace;
+  if (completed) return { step: 3, text: "Job complete. Open the service report to review your work." };
+  if (result?.canDeliver) return { step: 3, text: "Check passed. Hand over the PC to finish the job." };
 
-function kindOf(componentId: string): string {
-  // Instance component IDs are prefixed with their kind in this catalog
-  // (for example "cpu-am4", "board-...", "gpu-...").
-  const prefix = componentId.split("-")[0];
-  if (prefix === "board") return "motherboard";
-  return prefix;
-}
-
-type Guide = { stepKey: string; message: string };
-
-function buildGuide(workspace: WorkspaceView): Guide {
-  const result = workspace.result;
-  if (workspace.completed) return { stepKey: "handover", message: "Done. This PC is handed over to the customer." };
-  if (result?.canDeliver) return { stepKey: "handover", message: "The PC passed every check. Press Hand over to finish the job." };
-  if (result) {
-    const blocking = result.findings.filter((f) => f.severity === "blocking").length;
-    if (blocking > 0) {
-      return { stepKey: "install", message: `The check found ${blocking} problem${blocking === 1 ? "" : "s"} to fix. Read the red findings below, power off, then change the parts.` };
-    }
-    return { stepKey: "check", message: "Fix the remaining findings below, then run Check the PC again." };
+  if (workspace.mode === "repair") {
+    const lastFailure = workspace.evidenceLog.findLast(({ outcome }) => outcome === "fail");
+    const needsRepair = lastFailure && lastFailure.revision > (workspace.lastRepairRevision ?? -1);
+    if (result) return { step: 1, text: "Review Must fix in the result, then check again." };
+    if (needsRepair && (workspace.observedBoot.status !== "passed" || lastFailure.tool !== "post")) return {
+      step: 1, text: power === "on" ? "Read the latest clue, then power off before making a repair." : "Inspect or repair the part named in the latest clue.",
+    };
+    if (workspace.observedBoot.status === "passed") return workspace.diagnosis
+      ? { step: 3, text: "Run Check Result to verify the repair." }
+      : { step: 2, text: "POST passed. Run a test for the customer’s symptom, then submit your diagnosis." };
+    if (workspace.observedBoot.status === "stopped") return { step: 1, text: "Read the latest clue, then power off before making a repair." };
+    return { step: 0, text: power === "on" ? "Run POST to check how far the PC starts." : "Power on, then run POST." };
   }
-  if (workspace.power === "on") return { stepKey: "install", message: "Power the bench off before you change any parts." };
-  if (workspace.parts.length === 0) return { stepKey: "pick", message: "The bench is empty. Pick a case from Inventory on the right and press Install." };
-  const present = new Set(workspace.parts.map((p) => kindOf(p.componentId)));
-  const missing = BUILD_KINDS.filter(({ kind }) => !present.has(kind)).map(({ label }) => label);
-  if (missing.length > 0) {
-    const list = missing.length > 2 ? `${missing.slice(0, 2).join(", ")} and more` : missing.join(" and ");
-    return { stepKey: "install", message: `Still to add: ${list}. Install parts from Inventory, then connect the power cables.` };
+
+  if (result) return { step: 2, text: "Review Must fix in the result, then check the PC again." };
+  if (power === "on") return { step: 0, text: "Power off before changing parts or cables." };
+  if (workspace.mode === "build") {
+    if (!parts.length) return { step: 0, text: "Start with a case from Parts inventory." };
+    const kinds = new Set(parts.map(({ componentId }) => componentSpec(componentId)?.kind));
+    if (kinds.size - Number(!needsGpu && kinds.has("gpu")) < (needsGpu ? 8 : 7)) return { step: 0, text: "Choose another part. The inventory shows where it can go." };
+  } else {
+    const installed = parts.some(({ instanceId }) => !workspace.initialParts.some((part) => part.instanceId === instanceId));
+    if (!installed) return parts.length < workspace.initialParts.length
+      ? { step: 1, text: "Choose a replacement for the open slot." }
+      : { step: 0, text: "Inspect the current parts and compare them to the workload target." };
   }
-  return { stepKey: "check", message: "All the main parts are in. Connect the power cables, then press Check the PC." };
-}
-
-function repairGuide(workspace: WorkspaceView): Guide {
-  const result = workspace.result;
-  if (workspace.completed) return { stepKey: "handover", message: "Done. The repaired PC is handed over to the customer." };
-  if (result?.canDeliver) return { stepKey: "handover", message: "The repair passed. Press Hand over to finish the job." };
-  if (result) return { stepKey: "repair", message: "The check still fails. Read the findings below, power off, and fix the fault before checking again." };
-  const ranTest = workspace.evidenceLog.length > 0;
-  const hasDiagnosis = workspace.diagnosis !== null;
-  if (workspace.power === "on") {
-    return { stepKey: "diagnose", message: ranTest
-      ? "Tests are running. When you know the fault, power off to repair it."
-      : "The PC is on. Run POST and the tests on the right to gather evidence." };
+  if (parts.some(({ connections }) => connections.some(({ connected }) => !connected))) {
+    return { step: workspace.mode === "build" ? 1 : 2, text: "Connect the unplugged power cables below the bench." };
   }
-  if (!ranTest) return { stepKey: "diagnose", message: "Power the PC on, then run POST to see where it stops." };
-  if (!hasDiagnosis) return { stepKey: "repair", message: "Power off and fix the fault (reseat, reconnect, remount or replace). Then submit your diagnosis." };
-  return { stepKey: "submit", message: "Diagnosis submitted. Press Check Result to confirm the repair, then hand over." };
+  return { step: 2, text: "Run Check Result to see how the PC meets the job targets." };
 }
 
-function upgradeGuide(workspace: WorkspaceView): Guide {
-  const result = workspace.result;
-  if (workspace.completed) return { stepKey: "handover", message: "Done. The upgraded PC is handed over to the customer." };
-  if (result?.canDeliver) return { stepKey: "handover", message: "The upgrade beats the target and fits the budget. Press Hand over to finish." };
-  if (result) {
-    const overBudget = result.quote.remainingSen < 0;
-    return { stepKey: "install", message: overBudget
-      ? "The quote is over budget. Keep more original parts or pick cheaper replacements, then check again."
-      : "The target is not met yet. Swap in a stronger part, then run Check Result again." };
-  }
-  if (workspace.power === "on") return { stepKey: "install", message: "Power the machine off before you swap any parts." };
-  const changed = workspace.parts.some((p) => !workspace.initialParts.some((o) => o.instanceId === p.instanceId));
-  if (!changed) return { stepKey: "inspect", message: "Inspect the current parts and baseline, then remove the part you want to replace." };
-  return { stepKey: "check", message: "A new part is installed. Connect its power if needed, then press Check Result to compare." };
-}
-
-function guideFor(workspace: WorkspaceView): Guide {
-  if (workspace.mode === "repair") return repairGuide(workspace);
-  if (workspace.mode === "upgrade") return upgradeGuide(workspace);
-  return buildGuide(workspace);
-}
-
-export function NextAction({ workspace }: { workspace: WorkspaceView }) {
-  const steps = STEPS[workspace.mode];
-  const guide = guideFor(workspace);
-  const activeIndex = Math.max(0, steps.findIndex((step) => step.key === guide.stepKey));
-
+export function NextAction({ workspace, needsGpu }: { workspace: WorkspaceView; needsGpu: boolean }) {
+  const guide = next(workspace, needsGpu);
   return (
-    <section
-      aria-label="What to do next"
-      className="rounded-md border border-sky-800/60 bg-sky-950/30 p-3"
-    >
-      <ol className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1" aria-label="Job steps">
-        {steps.map((step, index) => {
-          const state = index < activeIndex ? "done" : index === activeIndex ? "current" : "upcoming";
-          return (
-            <li key={step.key} className="flex items-center gap-2">
-              <span
-                aria-current={state === "current" ? "step" : undefined}
-                className={
-                  state === "current"
-                    ? "rounded-full bg-sky-600 px-2 py-0.5 text-xs font-semibold text-white"
-                    : state === "done"
-                      ? "rounded-full bg-emerald-900/60 px-2 py-0.5 text-xs font-medium text-emerald-200"
-                      : "rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-400"
-                }
-              >
-                {state === "done" ? "✓ " : `${index + 1}. `}
-                {step.label}
-              </span>
-              {index < steps.length - 1 ? <span aria-hidden className="text-slate-600">›</span> : null}
-            </li>
-          );
+    <section className="ui-panel lab-progress" aria-label="What to do next">
+      <ol className="lab-steps" aria-label="Job steps">
+        {steps[workspace.mode].map(({ label, icon }, index) => {
+          const done = workspace.completed || index < guide.step;
+          return <li key={label} className="lab-step" data-done={done || undefined}
+            aria-current={!done && index === guide.step ? "step" : undefined}>
+            <Icon name={done ? "check" : icon} size={15} />{label}
+          </li>;
         })}
       </ol>
-      <p className="text-sm text-slate-100" role="status" aria-live="polite">
-        <span className="font-semibold text-sky-300">Next: </span>
-        {guide.message}
-      </p>
+      <p className="next-line" role="status"><Icon name="arrow" size={17} />{guide.text}</p>
     </section>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import type { ComponentSpec } from "../../domain/catalog";
 import { componentKind } from "../../domain/catalog";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { Button, IconButton } from "../../components/ui/Button";
+import { Icon, partIcon } from "../../components/ui/Icon";
+import type { WorkbenchInventoryActions } from "../../workbench/Workbench";
 import { SpecList } from "../../components/ui/PageHeader";
 import { formatSen, kindLabel } from "../../components/ui/format";
 import { catalogComponents, slotsForKind, type InstalledView, type OpenSlot } from "./bench";
@@ -27,15 +29,31 @@ function matches(part: ComponentSpec, query: string): boolean {
   );
 }
 
+const slotPrerequisite: Record<ComponentSpec["kind"], string> = {
+  case: "Clear the case bench first",
+  motherboard: "Install a case first",
+  psu: "Install a case first",
+  cpu: "Install a motherboard first",
+  gpu: "Install a motherboard first",
+  ram: "Install a motherboard first",
+  storage: "Install a motherboard first",
+  cooler: "Install a CPU first",
+};
+
 export function Inventory({
   parts,
   onInstall,
   disabled,
+  actions,
+  lockMessage,
 }: {
   parts: readonly InstalledView[];
   onInstall: (request: InstallRequest) => void;
   disabled: boolean;
+  actions?: WorkbenchInventoryActions;
+  lockMessage?: string;
 }) {
+  const searchId = useId();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<ComponentSpec["kind"] | "all">("all");
   const [compare, setCompare] = useState<string[]>([]);
@@ -51,7 +69,7 @@ export function Inventory({
     [query, kindFilter],
   );
 
-  const effectiveOpenId = openId ?? visible[0]?.id ?? null;
+  const effectiveOpenId = openId === "" ? null : openId !== null && visible.some(({ id }) => id === openId) ? openId : visible[0]?.id ?? null;
 
   const compared = compare
     .map((id) => catalogComponents.find((part) => part.id === id))
@@ -67,35 +85,24 @@ export function Inventory({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-400" htmlFor="inventory-search">
-          Search inventory
-        </label>
-        <input
-          id="inventory-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Name, type or part ID"
-          className="w-full rounded-md border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-        />
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by part type">
-          {(["all", ...componentKind.options] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={kindFilter === kind}
-              onClick={() => setKindFilter(kind)}
-              className={`rounded border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${
-                kindFilter === kind
-                  ? "border-sky-600 bg-sky-900/50 text-sky-100"
-                  : "border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-700"
-              }`}
-            >
-              {kind === "all" ? "All" : kindLabel(kind)}
-            </button>
-          ))}
+        <div className="relative">
+          <label className="sr-only" htmlFor={searchId}>Search parts</label>
+          <span className="pointer-events-none absolute top-3 left-3 text-slate-400"><Icon name="search" size={16} /></span>
+          <input id={searchId} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search parts" className="ui-input inventory-search"
+          />
+        </div>
+        <div className="inventory-filters">
+          <label className="sr-only" htmlFor={`${searchId}-kind`}>Filter by part type</label>
+          <select id={`${searchId}-kind`} className="ui-input" value={kindFilter}
+            onChange={(event) => setKindFilter(event.target.value as ComponentSpec["kind"] | "all")}>
+            <option value="all">All part types</option>
+            {componentKind.options.map((kind) => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+          </select>
+          <span className="finding-caption">{visible.length} {visible.length === 1 ? "part" : "parts"}</span>
         </div>
       </div>
+      {disabled && lockMessage ? <p className="finding-caption">{lockMessage}</p> : null}
 
       {compared.length > 0 ? (
         <ComparePanel parts={compared} onClear={() => setCompare([])} />
@@ -106,7 +113,7 @@ export function Inventory({
           No parts match this search.
         </p>
       ) : (
-        <ul className="flex max-h-[32rem] flex-col gap-2 overflow-y-auto pr-1" aria-label="Inventory results">
+        <ul className="inventory-list" aria-label="Inventory results">
           {visible.map((part) => (
             <InventoryRow
               key={part.id}
@@ -114,7 +121,14 @@ export function Inventory({
               targets={slotsForKind(parts, part.kind)}
               compared={compare.includes(part.id)}
               open={effectiveOpenId === part.id}
-              onToggleOpen={() => setOpenId((current) => ((current ?? visible[0]?.id) === part.id ? "" : part.id))}
+              onToggleOpen={() => {
+                const next = effectiveOpenId === part.id ? null : part;
+                setOpenId(next?.id ?? "");
+                actions?.select(next);
+              }}
+              actions={actions}
+              installed={parts.some(({ componentId }) => componentId === part.id)}
+              kindInstalled={parts.some(({ componentId }) => catalogComponents.some(({ id, kind }) => id === componentId && kind === part.kind))}
               onToggleCompare={() => toggleCompare(part.id)}
               onInstall={(target) => onInstall({ part, target })}
               disabled={disabled}
@@ -135,6 +149,9 @@ function InventoryRow({
   onToggleCompare,
   onInstall,
   disabled,
+  actions,
+  installed,
+  kindInstalled,
 }: {
   part: ComponentSpec;
   targets: OpenSlot[];
@@ -144,88 +161,67 @@ function InventoryRow({
   onToggleCompare: () => void;
   onInstall: (target: OpenSlot) => void;
   disabled: boolean;
+  actions?: WorkbenchInventoryActions;
+  installed: boolean;
+  kindInstalled: boolean;
 }) {
   const [targetKey, setTargetKey] = useState("");
+  const dragged = useRef(false);
   const selected = targets.find((entry) => slotKey(entry) === targetKey) ?? targets[0];
-  const canInstall = !disabled && Boolean(selected);
+  const problem = selected && actions?.problem(part, { slotId: selected.slot.id, ownerInstanceId: selected.ownerInstanceId });
+  const canInstall = !disabled && Boolean(selected) && !problem;
   const detailId = `inv-detail-${part.id}`;
 
   return (
-    <li className="rounded-md border border-slate-700 bg-slate-800/60">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={onToggleOpen}
-        className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-slate-700/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold text-slate-100">{part.name}</span>
-          <span className="mt-0.5 block text-xs text-slate-400">
-            {kindLabel(part.kind)} · {formatSen(part.priceSen)}
-          </span>
+    <li className="inventory-item" data-open={open || undefined}>
+      <button type="button" aria-expanded={open} aria-controls={open ? detailId : undefined} aria-label={part.name}
+        onClick={(event) => { if (!dragged.current || event.detail === 0) onToggleOpen(); dragged.current = false; }} className="inventory-row" data-draggable={actions?.canDrag || undefined}
+        onPointerDown={(event) => {
+          dragged.current = false;
+          if (actions?.canDrag) actions.startDrag(event, part);
+        }}
+        onPointerMove={actions?.moveDrag}
+        onPointerUp={(event) => { dragged.current = actions?.finishDrag(event) ?? false; }}
+        onPointerCancel={actions?.interrupt} onLostPointerCapture={actions?.interrupt}>
+        <span className="icon-tile"><Icon name={partIcon[part.kind]} size={18} /></span>
+        <span>
+          <span className="block text-sm leading-snug font-semibold">{part.name}</span>
+          <span className="block text-xs text-slate-400">{kindLabel(part.kind)} · {formatSen(part.priceSen)}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {targets.length === 0 ? (
-            <span className="text-[11px] text-slate-500">No slot</span>
-          ) : (
-            <span className="text-[11px] text-emerald-300">Fits</span>
-          )}
-          <span aria-hidden className="text-slate-500">{open ? "▾" : "▸"}</span>
-        </span>
+        <Icon name="chevron" size={16} />
       </button>
-
       {open ? (
-        <div id={detailId} className="border-t border-slate-700/70 px-3 py-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">demo price</span>
-            {part.provenance.synthetic ? (
-              <Badge tone="neutral">Synthetic</Badge>
-            ) : (
-              <Badge tone="success">Verified SKU</Badge>
-            )}
+        <div id={detailId} className="inventory-detail">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 text-xs text-slate-300">
+              {installed && !selected ? "Installed" : problem ?? (selected ? "Slot available"
+                : kindInstalled ? `Remove the current ${kindLabel(part.kind).toLowerCase()} first` : slotPrerequisite[part.kind])}
+            </span>
+            <span className="text-xs whitespace-nowrap text-slate-400">Demo price</span>
           </div>
-
-          <SpecList rows={specRows(part)} />
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {targets.length === 0 ? (
-              <span className="text-xs text-slate-500">
-                No open {kindLabel(part.kind).toLowerCase()} slot yet. Install what it needs first.
-              </span>
-            ) : (
-              <label className="flex items-center gap-2 text-xs text-slate-400">
-                <span className="sr-only">Install target for {part.name}</span>
-                <select
-                  value={slotKey(selected ?? targets[0])}
-                  onChange={(event) => setTargetKey(event.target.value)}
-                  className="rounded border border-slate-700 bg-slate-950/60 px-2 py-1 text-xs text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-                >
-                  {targets.map((entry) => (
-                    <option key={slotKey(entry)} value={slotKey(entry)}>
-                      {slotLabel(entry)}
-                    </option>
-                  ))}
+          <div className="inline-actions">
+            {selected && (
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">{actions ? "Target slot" : `Install target for ${part.name}`}</span>
+                <select className="ui-input text-xs" value={slotKey(selected)}
+                  onChange={(event) => setTargetKey(event.target.value)}>
+                  {targets.map((entry) => <option key={slotKey(entry)} value={slotKey(entry)}>{slotLabel(entry)}</option>)}
                 </select>
               </label>
             )}
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!canInstall}
-              onClick={() => selected && onInstall(selected)}
-            >
-              Install
+            <Button variant="primary" disabled={!canInstall} onClick={() => selected && onInstall(selected)}>
+              <Icon name="plus" size={16} />Install
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              aria-pressed={compared}
-              onClick={onToggleCompare}
-            >
-              {compared ? "Comparing" : "Compare"}
-            </Button>
+            <IconButton icon="compare" label={compared ? "Remove from comparison" : "Compare"}
+              aria-pressed={compared} onClick={onToggleCompare} />
           </div>
+          <details className="disclosure">
+            <summary>Specifications <span className="chevron"><Icon name="chevron" size={15} /></span></summary>
+            <div className="px-3 pb-3">
+              <Badge tone={part.provenance.synthetic ? "neutral" : "success"}>{part.provenance.synthetic ? "Synthetic" : "Verified SKU"}</Badge>
+              <div className="mt-2"><SpecList rows={specRows(part)} /></div>
+            </div>
+          </details>
         </div>
       ) : null}
     </li>
@@ -233,27 +229,29 @@ function InventoryRow({
 }
 
 function ComparePanel({ parts, onClear }: { parts: ComponentSpec[]; onClear: () => void }) {
+  const columns = parts.map((part) => new Map([["Price", formatSen(part.priceSen)], ...specRows(part).map(({ label, value }) => [label, value] as const)]));
+  const labels = [...new Set(columns.flatMap((column) => [...column.keys()]))];
+
   return (
-    <section
-      aria-label="Specification comparison"
-      className="rounded-md border border-sky-800/60 bg-slate-900/60 p-3"
-    >
-      <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Compare specifications
-        </h4>
-        <Button type="button" variant="secondary" onClick={onClear}>
-          Clear
-        </Button>
+    <section aria-label="Specification comparison" className="disclosure p-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="panel-heading"><Icon name="compare" size={16} />Compare parts</h3>
+        <IconButton icon="close" label="Clear comparison" onClick={onClear} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {parts.map((part) => (
-          <div key={part.id}>
-            <p className="mb-1 text-sm font-medium text-slate-100">{part.name}</p>
-            <SpecList rows={[{ label: "Price", value: formatSen(part.priceSen) }, ...specRows(part)]} />
-          </div>
-        ))}
-      </div>
+      {parts.length === 1 && <p className="mb-2 finding-caption">Choose another part to compare.</p>}
+      <table className="comparison-table">
+        <thead>
+          <tr><th scope="col">Spec</th>{parts.map((part) => <th key={part.id} scope="col">{part.name}</th>)}</tr>
+        </thead>
+        <tbody>
+          {labels.map((label) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              {columns.map((column, index) => <td key={parts[index].id}>{column.get(label) ?? "—"}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

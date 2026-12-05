@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "../../components/ui/Button";
+import { Button, IconButton } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import type { WorkspaceView } from "../../store/selectors";
 import type { GameController } from "./useGameController";
 
@@ -11,7 +12,6 @@ type Reply = { revision: number; source: "local" | "gemini"; reason?: string; te
 // always a usable offline answer, so each note just explains why live AI was not used.
 function fallbackNote(reason: string): string {
   switch (reason) {
-    case "offline": return "Live AI is turned off. This is the built-in offline reply.";
     case "quota": return "Live AI hit its usage limit. Showing the built-in offline reply.";
     case "timeout": return "Live AI took too long to answer. Showing the built-in offline reply.";
     case "missing-key":
@@ -81,61 +81,49 @@ export function CoachPanel({ workspace, templateId, getWorkspace, getSubmission 
 
   const busy = pending === revision;
   return (
-    <section aria-label="Customer and coach" className="mb-3 rounded-md border border-slate-700 p-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Talk to the customer (optional)</h3>
-      <p className="mt-1 mb-3 text-xs text-slate-400">
-        These helpers are optional. The game plays fully offline; replies are scripted unless live AI is on.
-      </p>
-
-      <div className="flex flex-col gap-1">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => { void ask("mission"); }}>Hear customer brief</Button>
-        <p className="mb-2 text-xs text-slate-500">Reads the customer&rsquo;s job request in their own words.</p>
-      </div>
-
-      <form onSubmit={(event) => { event.preventDefault(); void ask("customer"); }} className="flex flex-wrap items-end gap-2">
-        <label className="flex grow flex-col gap-1 text-sm">Question for the customer
-          <input className="rounded border border-slate-600 bg-slate-950 px-2 py-1" value={question} maxLength={400}
-            placeholder="e.g. What is your budget?"
-            onChange={(event) => setQuestion(event.target.value)} />
-        </label>
-        <Button type="submit" variant="secondary" disabled={busy || !question.trim()}>Ask customer</Button>
-      </form>
-      <p className="mt-1 text-xs text-slate-500">Asks the customer for a detail. It never gives away the answer.</p>
-
-      {workspace.result ? (
-        <div className="mt-2 flex flex-col gap-1">
-          <Button type="button" variant="secondary" disabled={busy}
-            onClick={() => { void ask("feedback"); }}>Explain Check result</Button>
-          <p className="text-xs text-slate-500">Explains your last Check Result in plain words. It does not change your score.</p>
+    <details className="disclosure grow" aria-label="Customer and coach">
+      <summary><Icon name="chat" size={18} />Customer and coach <span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+      <div className="grid gap-3 px-3 pb-3">
+        <div className="inline-actions">
+          <Button variant="secondary" disabled={busy} onClick={() => { void ask("mission"); }}>
+            <Icon name="report" size={16} />Read customer brief
+          </Button>
+          {workspace.result ? (
+            <Button variant="secondary" disabled={busy} onClick={() => { void ask("feedback"); }}>
+              <Icon name="info" size={16} />Explain Check result
+            </Button>
+          ) : null}
         </div>
-      ) : null}
-
-      <details className="mt-3 text-sm">
-        <summary>Local Gemini access</summary>
-        <p className="mt-1 text-xs text-slate-400">
-          Live AI is off by default. A tester can paste the local access token to try Gemini replies.
-        </p>
-        <label className="mt-2 flex flex-col gap-1">Local AI access token
-          <input type="password" autoComplete="off" value={accessToken} maxLength={256}
-            className="rounded border border-slate-600 bg-slate-950 px-2 py-1"
-            onChange={(event) => setAccessToken(event.target.value)} />
-        </label>
-      </details>
-
-      <div role="status" className="mt-2 text-sm text-slate-300">
-        {busy ? "Waiting for reply…" : null}
-        {failed === revision ? "Could not reach the customer right now. You can keep playing; the game works offline." : null}
-        {reply?.revision === revision ? (
-          <>
-            <p className="font-medium">{reply.source === "local" ? "Offline · scripted reply" : "Gemini · optional guidance"}</p>
-            {reply.source === "local" && reply.reason ? <p className="text-xs text-slate-400">{fallbackNote(reply.reason)}</p> : null}
-            <p>{reply.text}</p>
-            {reply.suggestions.length > 0 ? <ul className="list-disc pl-5">
-              {reply.suggestions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
-            </ul> : null}
-          </>
-        ) : null}
+        <form onSubmit={(event) => { event.preventDefault(); void ask("customer"); }} className="flex items-center gap-2">
+          <label className="min-w-0 grow">
+            <span className="sr-only">Question for the customer</span>
+            <input type="text" className="ui-input" value={question} maxLength={400} placeholder="Ask the customer…"
+              onChange={(event) => setQuestion(event.target.value)} />
+          </label>
+          <IconButton type="submit" icon="arrow" label="Ask customer" disabled={busy || !question.trim()} />
+        </form>
+        <div role="status" className="text-sm text-slate-300">
+          {busy ? "Waiting for reply…" : null}
+          {failed === revision ? "Reply unavailable. You can keep playing." : null}
+          {reply?.revision === revision ? (
+            <div className="rounded-lg bg-slate-950 p-3">
+              <p className="text-xs font-semibold text-slate-300">{reply.source === "local" ? "Offline · scripted reply" : "Gemini · optional guidance"}</p>
+              <p className="mt-1">{reply.text}</p>
+              {reply.source === "local" && reply.reason && reply.reason !== "offline" ? <p className="text-xs text-slate-400">{fallbackNote(reply.reason)}</p> : null}
+              {reply.suggestions.length > 0 ? <ul className="list-disc pl-5">
+                {reply.suggestions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
+              </ul> : null}
+            </div>
+          ) : null}
+        </div>
+        <details className="disclosure">
+          <summary>Live AI settings <span className="chevron"><Icon name="chevron" size={16} /></span></summary>
+          <label className="grid gap-2 px-3 pb-3 text-sm">Local AI access token
+            <input type="password" autoComplete="off" value={accessToken} maxLength={256} className="ui-input"
+              onChange={(event) => setAccessToken(event.target.value)} />
+          </label>
+        </details>
       </div>
-    </section>
+    </details>
   );
 }

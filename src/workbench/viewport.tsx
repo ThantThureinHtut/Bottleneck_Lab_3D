@@ -16,7 +16,10 @@ import { ModelResources, PartModel } from "./models";
 export const cameraPosition: [number, number, number] = [0.82, 0.62, 1.1];
 export const cameraFov = 35;
 
-export type Flight = { id: string; from: Matrix4 };
+export type PositionedPart = SceneLayout["parts"][number] & { world: Matrix4 };
+export type Flight =
+  | { kind: "attach" | "reseat"; id: string; from?: Matrix4 }
+  | { kind: "detach"; id: string; part: PositionedPart };
 export type ViewportHandle = {
   move(x: number, y: number, accepts: (address: SlotAddress) => boolean): { target: SlotAddress | null; from: Matrix4 | null };
   release(): void;
@@ -31,6 +34,7 @@ type ViewportProps = {
   layout: SceneLayout;
   dragSpec: ComponentSpec | null;
   flight: Flight | null;
+  onFlightEnd: (flight: Flight) => void;
   dev: boolean;
   schematics: boolean;
   hideCase: boolean;
@@ -39,49 +43,75 @@ type ViewportProps = {
   reportModel: NonNullable<Parameters<typeof PartModel>[0]["report"]>;
 };
 
-function InstalledModel({ part, flight, resources, dev, schematics, visible, report }: {
-  part: SceneLayout["parts"][number] & { world: Matrix4 };
-  flight: Flight | null; resources: ModelResources; dev: boolean; schematics: boolean; visible: boolean; report: ViewportProps["reportModel"];
+const travel: Record<ComponentSpec["kind"], number> = {
+  case: 0.2, motherboard: 0.13, cpu: 0.07, cooler: 0.13,
+  gpu: 0.19, ram: 0.115, storage: 0.075, psu: 0.18,
+};
+
+function InstalledModel({ part, flight, resources, dev, schematics, visible, report, onFlightEnd }: {
+  part: PositionedPart;
+  flight: Flight | null;
+  resources: ModelResources;
+  dev: boolean;
+  schematics: boolean;
+  visible: boolean;
+  report: ViewportProps["reportModel"];
+  onFlightEnd: ViewportProps["onFlightEnd"];
 }) {
   const group = useRef<Group>(null);
   const invalidate = useThree((state) => state.invalidate);
-  const { world } = part;
+  const { world, outward, spec: { kind } } = part;
   const motion = useMemo(() => {
-    const position = new Vector3(), rotation = new Quaternion(), scale = new Vector3();
-    world.decompose(position, rotation, scale);
-    const start = new Vector3(), startRotation = new Quaternion();
-    flight?.from.decompose(start, startRotation, new Vector3());
-    return { position, rotation, start, startRotation };
-  }, [flight, world]);
-  const elapsed = useRef(0);
-  const animating = useRef(false);
+    const seated = new Vector3(), fitted = new Quaternion();
+    world.decompose(seated, fitted, new Vector3());
+    const lifted = seated.clone().addScaledVector(outward, travel[kind] * (flight?.kind === "reseat" ? 0.58 : 1));
+    const approach = fitted.clone();
+    if (flight && flight.kind !== "detach") flight.from?.decompose(lifted, approach, new Vector3());
+    return { seated, lifted, fitted, approach };
+  }, [flight, kind, outward, world]);
+  const elapsed = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const model = group.current;
     if (!model) return;
-    elapsed.current = 0;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    animating.current = !!flight && !reduced;
-    model.position.copy(animating.current ? motion.start : motion.position);
-    model.quaternion.copy(animating.current ? motion.startRotation : motion.rotation);
+    const animate = flight && visible && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    elapsed.current = animate ? 0 : null;
+    const startsLifted = animate && flight.kind === "attach";
+    model.visible = visible && (flight?.kind !== "detach" || !!animate);
+    model.position.copy(startsLifted ? motion.lifted : motion.seated);
+    model.quaternion.copy(startsLifted ? motion.approach : motion.fitted);
+    model.scale.setScalar(1);
     invalidate();
-  }, [flight, invalidate, motion]);
+  }, [flight, invalidate, motion, visible]);
 
   useFrame((_, delta) => {
-    if (!animating.current || !group.current) return;
+    const model = group.current;
+    if (!flight || elapsed.current === null || !model) return;
     elapsed.current += Math.min(delta, 0.05);
-    const progress = Math.min(1, elapsed.current / 0.3);
-    const eased = 1 - (1 - progress) ** 3;
-    group.current.position.lerpVectors(motion.start, motion.position, eased);
-    group.current.quaternion.slerpQuaternions(motion.startRotation, motion.rotation, eased);
-    animating.current = progress < 1;
-    if (animating.current) invalidate();
+    const duration = flight.kind === "reseat" ? 0.62 : 0.42;
+    const progress = Math.min(1, elapsed.current / duration);
+    const lift = flight.kind === "detach" ? 1 - (1 - progress) ** 3
+      : flight.kind === "reseat" ? Math.sin(Math.PI * progress) ** 2
+        : (1 - progress) ** 3;
+    model.position.lerpVectors(motion.seated, motion.lifted, lift);
+    model.quaternion.slerpQuaternions(motion.fitted, motion.approach, lift);
+    if (flight.kind === "detach") model.scale.setScalar(1 - Math.max(0, (progress - 0.64) / 0.36) ** 2 * 0.7);
+    if (progress < 1) invalidate();
+    else {
+      elapsed.current = null;
+      if (flight.kind === "detach") model.visible = false;
+      onFlightEnd(flight);
+    }
   });
 
-  return <group ref={group} name={part.id} visible={visible}><PartModel spec={part.spec} asset={part.asset} resources={resources} dev={dev} schematics={schematics} report={report} /></group>;
+  return (
+    <group ref={group} name={part.id} visible={visible}>
+      <PartModel spec={part.spec} asset={part.asset} resources={resources} dev={dev} schematics={schematics} report={report} />
+    </group>
+  );
 }
 
-function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schematics, hideCase, inspectedId, activeSlotIds, reportModel, onContextChanged }: ViewportProps & {
+function Scene({ jobInstanceId, register, layout, dragSpec, flight, onFlightEnd, dev, schematics, hideCase, inspectedId, activeSlotIds, reportModel, onContextChanged }: ViewportProps & {
   onContextChanged: (lost: boolean) => void;
 }) {
   const { camera, gl, scene, invalidate } = useThree();
@@ -91,6 +121,7 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
   const [resources] = useState(() => new ModelResources());
   const slotStyle = resources.slots;
   const controls = useRef<OrbitControls | null>(null);
+  const dampingUntil = useRef(Infinity);
   const viewMotion = useRef<{ position: Vector3; target: Vector3; reset?: boolean } | null>(null);
   const dragAsset = dragSpec && layout.assets.get(dragSpec.assetId);
   const dragMountInverse = useRef(new Matrix4());
@@ -114,16 +145,23 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
     orbit.maxDistance = 3;
     const redraw = () => invalidate();
     const cancelMotion = () => {
+      dampingUntil.current = Infinity;
       viewMotion.current = null;
       orbit.enableDamping = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     };
+    const settle = () => {
+      // Keep the camera moving briefly after release, then let the demand loop rest.
+      dampingUntil.current = performance.now() + 400;
+    };
     orbit.addEventListener("start", cancelMotion);
+    orbit.addEventListener("end", settle);
     orbit.addEventListener("change", redraw);
     orbit.update();
     return () => {
       controls.current = null;
       orbit.removeEventListener("change", redraw);
       orbit.removeEventListener("start", cancelMotion);
+      orbit.removeEventListener("end", settle);
       orbit.dispose();
     };
   }, [camera, gl, invalidate]);
@@ -145,8 +183,8 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
       }
       invalidate();
     }
+    if (orbit.enableDamping && performance.now() >= dampingUntil.current) orbit.enableDamping = false;
     orbit.update();
-    if (!viewMotion.current) orbit.enableDamping = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
 
   useLayoutEffect(() => {
@@ -265,19 +303,24 @@ function Scene({ jobInstanceId, register, layout, dragSpec, flight, dev, schemat
 
   return (
     <>
-      <color attach="background" args={["#263544"]} />
+      <color attach="background" args={["#29282f"]} />
       {/* Hemisphere + key/fill lights stay as the base; the CC0 studio HDRI
           (useWorkbenchEnvironment) adds reflections and soft fill on top, so the
           analytic lights are eased down a touch to keep exposure balanced. */}
       <hemisphereLight args={["#e9f4ff", "#9ba7b1", 1.9]} />
       <directionalLight position={[0.6, 0.9, -1]} intensity={2.4} />
       <directionalLight position={[-1, 0.4, 0.6]} intensity={1.6} />
-      <gridHelper args={[1.3, 20, "#38536b", "#253746"]} position={[0, -0.23, 0]} />
+      <gridHelper args={[1.3, 20, "#49424a", "#333039"]} position={[0, -0.23, 0]} />
       {layout.parts.map((part) => part.world && (
         <InstalledModel key={part.id} part={{ ...part, world: part.world }}
           visible={!(hideCase && part.spec.kind === "case") && (!inspectedId || inspectedId === part.id)}
-          flight={flight?.id === part.id ? flight : null} resources={resources} dev={dev} schematics={schematics} report={reportModel} />
+          flight={flight?.id === part.id && flight.kind !== "detach" ? flight : null} onFlightEnd={onFlightEnd}
+          resources={resources} dev={dev} schematics={schematics} report={reportModel} />
       ))}
+      {flight?.kind === "detach" && (
+        <InstalledModel key={`removed:${flight.id}`} part={flight.part} flight={flight} onFlightEnd={onFlightEnd}
+          resources={resources} dev={dev} schematics={schematics} visible report={reportModel} />
+      )}
       {layout.slots.map(({ key, address, world }) => (
         <mesh key={key} matrix={world} matrixAutoUpdate={false} renderOrder={3} dispose={null}
           visible={!inspectedId && (!schematics || activeSlotIds.includes(address.slotId))}

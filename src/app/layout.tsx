@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Bottleneck Lab 3D",
   description:
-    "Desktop-first PC service-centre game shell: accept jobs, build, repair and upgrade.",
+    "Learn to build, repair and upgrade PCs in an interactive 3D workshop.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -24,7 +24,7 @@ test("navigates the shell: job board -> catalog -> reports -> lab", async ({ pag
   await expect(page.getByText("No reports yet")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Job Board" }).click();
-  await page.getByRole("link", { name: /Accept & open lab/ }).first().click();
-  await expect(page.getByRole("heading", { level: 2, name: "Customer ticket" })).toBeVisible();
+  await page.getByRole("link", { name: "Open lab" }).first().click();
+  await expect(page.getByRole("region", { name: "Customer ticket" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Check Result", exact: true })).toBeVisible();
 });

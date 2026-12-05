@@ -1,65 +1,39 @@
-.workbench {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.65rem;
-  min-width: 0;
-  padding: 0.75rem;
-  color: #d9e3ef;
-  background: #131d29;
-  border: 1px solid #35495d;
-  border-radius: 0.5rem;
-  font: 0.9rem system-ui, sans-serif;
-}
-
-.workbench p { margin: 0; }
-.viewport { height: clamp(18rem, 48vh, 38rem); background: #263544; position: relative; }
-/* OrbitControls sets touch-action inline. Allow vertical page scrolling and browser pinch-zoom. */
+.workbench, .mainColumn, .sidebar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
+.stagePanel { overflow: hidden; }
+.viewport { height: clamp(280px, 46vh, 510px); position: relative; background: #252830; }
 .viewport canvas { touch-action: pan-y pinch-zoom !important; }
 .viewport:fullscreen { width: 100vw; height: 100vh; }
-.viewTools { position: absolute; top: 0.5rem; left: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.viewTools button { background: #182b3eee; }
-.viewport > .inspectionLabel { position: absolute; bottom: 0; left: 0; right: 0; padding: 0.6rem; background: #182b3eee; }
-.viewport > p { position: absolute; inset: auto 0 0; padding: 0.6rem; background: #172737; }
-.tools, .partList { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-.parts { display: grid; gap: 0.5rem; margin: 0; min-width: 0; border: 1px solid #35495d; padding: 0.5rem; }
-.partList { max-height: 8rem; overflow: auto; padding: 0.25rem; }
-.workbench button, .workbench select, .workbench input[type="search"] {
-  min-width: 0;
-  max-width: 100%;
-  color: inherit;
-  background: #22354a;
-  border: 1px solid #54728f;
-  border-radius: 0.3rem;
-  padding: 0.35rem 0.55rem;
-  font: inherit;
+.viewTools { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: end; gap: 5px; }
+.viewTools button { background: #1a1a21e8; border-color: #575866; }
+.viewport > .inspectionLabel, .viewport > p { position: absolute; bottom: 12px; left: 12px; right: 62px; max-width: max-content; padding: 7px 10px; border-radius: 7px; background: #19191eee; color: var(--ink); font-size: .82rem; }
+.viewport > .loadingModels { bottom: auto; top: 12px; color: var(--muted); }
+.emptyStage { position: absolute; inset: 12px 62px auto 12px; width: fit-content; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; padding: 9px 12px; border: 1px solid #555563; border-radius: 9px; background: #19191de8; color: var(--ink); pointer-events: none; }
+.emptyStage svg { grid-row: span 2; color: var(--accent); }
+.emptyStage span { font-weight: 700; }
+.emptyStage small { color: var(--muted); }
+.stageFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 54px; padding: 6px 11px; }
+.stageStatus { display: inline-flex; align-items: start; gap: 7px; font-size: .8rem; color: var(--muted); }
+.stageStatus svg { margin-top: 2px; color: var(--accent); }
+.inspectList, .tools, .partList { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.inspectList button[aria-pressed="true"] { background: #38251e; }
+.parts { display: grid; gap: 6px; min-width: 0; }
+.editor { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--surface); font-size: .86rem; }
+.partList { max-height: 152px; overflow: auto; padding: 4px; margin-inline: -4px; }
+.partList button { user-select: none; text-align: start; overflow-wrap: anywhere; }
+.modelNotes { padding-inline: 2px; color: var(--muted); font-size: .73rem; }
+@media (min-width: 900px) {
+  .withSidebar { grid-template-columns: minmax(0, 1fr) minmax(310px, 34%); align-items: start; }
 }
-.workbench button[aria-pressed="true"] { background: #285f88; border-color: #a5d8fe; }
-.workbench button:disabled, .workbench select:disabled, .parts:disabled button { opacity: 0.55; }
-.workbench :focus-visible { outline: 2px solid #a5d8fe; outline-offset: 2px; }
-.parts button { user-select: none; text-align: start; overflow-wrap: anywhere; }
-.touchHelp { display: none; }
-.sectionHead {
-  margin-top: 0.25rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #9fb4c9;
+@media (max-width: 899px) {
+  /* Keep the parts list and tests beside the bench in reading order on small screens. */
+  .withSidebar .mainColumn { display: contents; }
+  .withSidebar .stagePanel { order: -4; }
+  .withSidebar .sidebar { display: contents; }
 }
-.selectedPart {
-  align-self: flex-start;
-  padding: 0.25rem 0.6rem;
-  font-weight: 600;
-  color: #e8f4ff;
-  background: #285f88;
-  border: 1px solid #a5d8fe;
-  border-radius: 0.3rem;
+@media (max-width: 510px) {
+  .viewport { height: 335px; }
+  .viewTools { top: 7px; right: 7px; gap: 3px; }
+  .viewTools button { min-height: 38px; width: 38px; }
 }
 
-@media (pointer: coarse) {
-  .viewport { height: clamp(16rem, 38svh, 24rem); }
-  .dragHelp { display: none; }
-  .touchHelp { display: inline; }
-  .workbench button, .workbench select, .workbench input[type="search"] { min-height: 44px; }
-  .tools > button { min-width: 44px; }
-}
+.motionLabel { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #795141; border-radius: 7px; color: var(--accent-strong); background: #221a19ee; font-size: .8rem; font-weight: 650; pointer-events: none; }

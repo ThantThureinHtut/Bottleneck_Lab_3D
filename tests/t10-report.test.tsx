@@ -251,12 +251,12 @@ describe("T10 report presentation", () => {
     const save = deliveredBuildSave(98);
     const result = save.activeSession!.result!;
     const html = renderToStaticMarkup(<HandoverReport result={result} mode="build" xpAfter={save.xp} />);
-    expect(html).toContain("Delivered");
+    expect(html).toContain("Job delivered");
     // XP and level are read from the ledger, not recomputed.
     expect(html).toContain("+98 XP");
     expect(html).toContain("Technician level");
     // Quotation lines and totals.
-    expect(html).toContain("Quotation");
+    expect(html).toContain("Quote breakdown");
     expect(html).toContain("Labour");
     expect(html).toContain("Budget");
     expect(html).toContain("RM1,500.00"); // labour 15000 sen
